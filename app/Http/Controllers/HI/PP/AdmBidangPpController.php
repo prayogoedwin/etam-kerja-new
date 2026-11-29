@@ -3,23 +3,28 @@
 namespace App\Http\Controllers\HI\PP;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use Yajra\DataTables\Facades\DataTables;
 use App\Models\HI\PP\EtamHiPpAjuan;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use App\Models\HI\PP\EtamHiPpDokunggahpenyedia;
-use App\Models\HI\PP\EtamHiPpSyaratdokumen;
-use App\Services\HI\PP\PpLogService;
-use App\Models\HI\PP\EtamHiPpLog;
 use App\Models\HI\PP\EtamHiPpJenisajuan;
-use App\Models\EtamTte;
+use App\Models\HI\PP\EtamHiPpLog;
+use App\Models\HI\PP\EtamHiPpSyaratdokumen;
 use App\Models\EtamStruktur;
+use App\Models\EtamTte;
 use App\Models\User;
+use App\Services\HI\PP\PpLogService;
 use App\Services\Tte\TteQueue;
 use App\Services\Tte\TteVerifikasi;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Yajra\DataTables\Facades\DataTables;
+use ZipArchive;
 
 class AdmBidangPpController extends Controller
 {
@@ -30,7 +35,8 @@ class AdmBidangPpController extends Controller
     {
         if ($request->ajax()) {
             // SoftDeletes otomatis menambahkan WHERE deleted_at IS NULL
-            $datas = EtamHiPpAjuan::select(
+            $datas = $this->ajuanQuery($request)
+                ->select(
                     'id',
                     'jenis_ajuan',
                     'perusahaan_id',
@@ -50,7 +56,7 @@ class AdmBidangPpController extends Controller
                 })
                 ->addColumn('tanggal_fmt', function ($data) {
                     return $data->tanggal
-                        ? \Carbon\Carbon::parse($data->tanggal)->format('d-m-Y')
+                        ? Carbon::parse($data->tanggal)->format('d-m-Y')
                         : '-';
                 })
                 ->addColumn('status_admin', function ($data) {
@@ -61,7 +67,7 @@ class AdmBidangPpController extends Controller
                 })
                 ->addColumn('options', function ($data) {
                     $detailUrl = route('hi.pp.admbidang.detail', $data->id);
-                    $html = '<a href="' . $detailUrl . '" class="btn btn-info btn-sm">Detail</a>';
+                    $html = '<a href="'.$detailUrl.'" class="btn btn-info btn-sm">Detail</a>';
 
                     // Tombol cetak hanya muncul kalau admin & kasi sudah ACC
                     // if ((int) $data->verifikasi_admin === 1 && (int) $data->verifikasi_kasi === 1) {
@@ -77,7 +83,101 @@ class AdmBidangPpController extends Controller
                 ->make(true);
         }
 
-        return view('backend.hi.pp.admbidang.index');
+        return view('backend.hi.pp.admbidang.index', [
+            'statusLabels' => EtamHiPpAjuan::statusAdminFilterLabels(),
+        ]);
+    }
+
+    public function export(Request $request): BinaryFileResponse|StreamedResponse
+    {
+        $mode = (string) $request->input('mode', 'zip');
+        if (! in_array($mode, ['excel', 'zip'], true)) {
+            $mode = 'zip';
+        }
+
+        $rows = $this->ajuanQuery($request)
+            ->with([
+                'jenisAjuan:id,nama',
+                'perusahaan:id,name',
+                'profilPenyedia',
+                'syaratDokumen.syaratDokumen:id,nama',
+            ])
+            ->orderByDesc('id')
+            ->get();
+
+        $excelContent = $this->buildAjuanExcelContent($rows);
+
+        if ($mode === 'excel') {
+            $filename = 'peraturan-perusahaan-'.now()->format('Ymd-His').'.xls';
+
+            return response()->streamDownload(function () use ($excelContent) {
+                echo $excelContent;
+            }, $filename, [
+                'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            ]);
+        }
+
+        abort_unless(class_exists(ZipArchive::class), 500, 'Ekstensi ZipArchive tidak tersedia.');
+
+        $tmp = tempnam(sys_get_temp_dir(), 'ppzip');
+        $zip = new ZipArchive;
+        abort_unless($zip->open($tmp, ZipArchive::OVERWRITE) === true, 500, 'Gagal membuat ZIP.');
+
+        $zip->addFromString('data-peraturan-perusahaan.xls', $excelContent);
+
+        $disk = Storage::disk('public');
+        foreach ($rows as $row) {
+            $company = $row->profilPenyedia->name ?? $row->perusahaan->name ?? 'pp';
+            $folder = 'files/'.$row->id.'-'.Str::slug((string) $company);
+            $links = [];
+
+            foreach ($row->syaratDokumen as $dok) {
+                $path = (string) ($dok->path_dokumen ?? '');
+                if ($path === '') {
+                    continue;
+                }
+                $label = $dok->syaratDokumen->nama ?? ('dokumen-'.$dok->syaratdokumen_id);
+                if ($disk->exists($path)) {
+                    $zip->addFile(
+                        $disk->path($path),
+                        $folder.'/syarat_'.$dok->syaratdokumen_id.'_'.basename($path)
+                    );
+                } elseif (Str::startsWith($path, ['http://', 'https://'])) {
+                    $links[] = $label.': '.$path;
+                }
+            }
+
+            foreach ([
+                'dok_revisi_admin' => 'Revisi Admin',
+                'dok_revisi_kasi' => 'Revisi Kasi',
+                'dok_produk_akhir' => 'Dokumen SK / Produk Akhir',
+                'dok_final_konsep_pp' => 'Final Konsep PP',
+            ] as $column => $label) {
+                $path = (string) ($row->{$column} ?? '');
+                if ($path === '') {
+                    continue;
+                }
+                if ($disk->exists($path)) {
+                    $zip->addFile($disk->path($path), $folder.'/'.$column.'_'.basename($path));
+                }
+            }
+
+            if (! empty($row->link_gdrive_dokumen8)) {
+                $links[] = 'Link GDrive dokumen 8: '.$row->link_gdrive_dokumen8;
+            }
+
+            if ($links !== []) {
+                $zip->addFromString($folder.'/links.txt', implode("\n", $links)."\n");
+            }
+        }
+
+        $zip->close();
+
+        $filename = 'peraturan-perusahaan-'.now()->format('Ymd-His').'.zip';
+
+        return response()->download($tmp, $filename, [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
     }
 
     /**
@@ -164,21 +264,21 @@ class AdmBidangPpController extends Controller
     public function submitVerifikasi(Request $request, $id)
     {
         $request->validate([
-            'type'         => 'required|in:acc,revisi',
+            'type' => 'required|in:acc,revisi',
             // 'keterangan'   => 'required_if:type,revisi|nullable|string|max:255',
-            'keterangan'   => 'required_if:type,revisi|nullable|string',
+            'keterangan' => 'required_if:type,revisi|nullable|string',
             // 'batas_revisi' => 'required_if:type,revisi|nullable|date|after_or_equal:today',
-            'dok_revisi_admin'       => 'nullable|file|mimes:pdf|max:1024', // max 1 MB
+            'dok_revisi_admin' => 'nullable|file|mimes:pdf|max:1024', // max 1 MB
         ], [
-            'type.required'              => 'Pilih jenis verifikasi.',
-            'type.in'                    => 'Jenis verifikasi tidak valid.',
-            'keterangan.required_if'     => 'Keterangan wajib diisi jika melakukan revisi.',
+            'type.required' => 'Pilih jenis verifikasi.',
+            'type.in' => 'Jenis verifikasi tidak valid.',
+            'keterangan.required_if' => 'Keterangan wajib diisi jika melakukan revisi.',
             // 'keterangan.max'             => 'Keterangan maksimal 255 karakter.',
             // 'batas_revisi.required_if'   => 'Batas revisi wajib diisi jika melakukan revisi.',
             // 'batas_revisi.date'          => 'Batas revisi harus berupa tanggal yang valid.',
             // 'batas_revisi.after_or_equal'=> 'Batas revisi tidak boleh sebelum hari ini.',
-            'dok_revisi_admin.mimes'     => 'Dokumen revisi harus berformat PDF.',
-            'dok_revisi_admin.max'       => 'Ukuran dokumen revisi maksimal 1 MB.',
+            'dok_revisi_admin.mimes' => 'Dokumen revisi harus berformat PDF.',
+            'dok_revisi_admin.max' => 'Ukuran dokumen revisi maksimal 1 MB.',
         ]);
 
         DB::beginTransaction();
@@ -186,7 +286,7 @@ class AdmBidangPpController extends Controller
             $ajuan = EtamHiPpAjuan::findOrFail($id);
 
             $data = [
-                'verifikasi_admin'    => $request->type === 'acc' ? 1 : 2,
+                'verifikasi_admin' => $request->type === 'acc' ? 1 : 2,
                 'verifikasi_admin_by' => auth()->id(),
                 'verifikasi_admin_at' => now(),
             ];
@@ -218,8 +318,8 @@ class AdmBidangPpController extends Controller
             } else {
                 // Kalau ACC, kosongkan keterangan & batas revisi
                 $data['keterangan_revisi_admin'] = null;
-                $data['batas_revisi']            = null;
-                $data['dok_revisi_admin']        = null;
+                $data['batas_revisi'] = null;
+                $data['dok_revisi_admin'] = null;
 
                 PpLogService::log(
                     $ajuan->id,
@@ -234,17 +334,18 @@ class AdmBidangPpController extends Controller
             DB::commit();
 
             return response()->json([
-                'status'   => true,
-                'message'  => $request->type === 'acc'
+                'status' => true,
+                'message' => $request->type === 'acc'
                                 ? 'Pengajuan berhasil di-ACC.'
                                 : 'Pengajuan dikembalikan untuk revisi.',
                 'redirect' => route('hi.pp.admbidang.index'),
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+
             return response()->json([
-                'status'  => false,
-                'message' => 'Gagal memproses verifikasi: ' . $e->getMessage(),
+                'status' => false,
+                'message' => 'Gagal memproses verifikasi: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -259,9 +360,9 @@ class AdmBidangPpController extends Controller
             'jenisAjuan:id,nama',
             'syaratDokumen.syaratDokumen:id,nama',
         ])
-        ->where('verifikasi_admin', 1)
-        ->where('verifikasi_kasi', 1)
-        ->findOrFail($id);
+            ->where('verifikasi_admin', 1)
+            ->where('verifikasi_kasi', 1)
+            ->findOrFail($id);
 
         $syaratDokumen = EtamHiPpSyaratdokumen::where('id', '!=', 8)
             ->orderBy('id', 'asc')
@@ -285,8 +386,8 @@ class AdmBidangPpController extends Controller
     }
 
     /**
-    * Form input SK — hanya bisa diakses kalau admin & kasi sudah ACC.
-    */
+     * Form input SK — hanya bisa diakses kalau admin & kasi sudah ACC.
+     */
     public function formSk($id)
     {
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama'])
@@ -298,18 +399,18 @@ class AdmBidangPpController extends Controller
     }
 
     /**
-    * Simpan nomor_sk & tanggal_berlaku_pp_baru.
-    */
+     * Simpan nomor_sk & tanggal_berlaku_pp_baru.
+     */
     public function submitSk(Request $request, $id)
     {
         $request->validate([
-            'nomor_sk'                => 'required|string|max:255',
+            'nomor_sk' => 'required|string|max:255',
             'tanggal_berlaku_pp_baru' => 'required|date',
         ], [
-            'nomor_sk.required'                => 'Nomor SK wajib diisi.',
-            'nomor_sk.max'                     => 'Nomor SK maksimal 255 karakter.',
+            'nomor_sk.required' => 'Nomor SK wajib diisi.',
+            'nomor_sk.max' => 'Nomor SK maksimal 255 karakter.',
             'tanggal_berlaku_pp_baru.required' => 'Tanggal berlaku PP baru wajib diisi.',
-            'tanggal_berlaku_pp_baru.date'     => 'Tanggal berlaku harus berupa tanggal yang valid.',
+            'tanggal_berlaku_pp_baru.date' => 'Tanggal berlaku harus berupa tanggal yang valid.',
         ]);
 
         $generatedPath = null;
@@ -323,7 +424,7 @@ class AdmBidangPpController extends Controller
                 ->findOrFail($id);
 
             $ajuan->update([
-                'nomor_sk'                => $request->nomor_sk,
+                'nomor_sk' => $request->nomor_sk,
                 'tanggal_berlaku_pp_baru' => $request->tanggal_berlaku_pp_baru,
             ]);
 
@@ -389,8 +490,8 @@ class AdmBidangPpController extends Controller
             DB::commit();
 
             return response()->json([
-                'status'   => true,
-                'message'  => 'Nomor SK berhasil disimpan, PDF dibuat, dan dokumen masuk antrean TTE.',
+                'status' => true,
+                'message' => 'Nomor SK berhasil disimpan, PDF dibuat, dan dokumen masuk antrean TTE.',
                 'redirect' => route('hi.pp.admbidang.cetakSk', $ajuan->id),
             ]);
         } catch (\Throwable $e) {
@@ -403,15 +504,15 @@ class AdmBidangPpController extends Controller
             }
 
             return response()->json([
-                'status'  => false,
-                'message' => 'Gagal menyimpan: ' . $e->getMessage(),
+                'status' => false,
+                'message' => 'Gagal menyimpan: '.$e->getMessage(),
             ], 500);
         }
     }
 
     /**
-    * Preview cetak SK (HTML).
-    */
+     * Preview cetak SK (HTML).
+     */
     public function cetakSk($id)
     {
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama', 'perusahaan.penyedia'])
@@ -429,7 +530,7 @@ class AdmBidangPpController extends Controller
     {
         // ====== Hitung tanggal berakhir (asumsi 2 tahun dari tanggal_berlaku_pp_baru) ======
         $tanggalMulai = $ajuan->tanggal_berlaku_pp_baru
-            ? \Carbon\Carbon::parse($ajuan->tanggal_berlaku_pp_baru)
+            ? Carbon::parse($ajuan->tanggal_berlaku_pp_baru)
             : null;
 
         $tanggalBerakhir = $tanggalMulai
@@ -438,7 +539,7 @@ class AdmBidangPpController extends Controller
 
         // Range tahun untuk judul ("2023-2025")
         $rangeTahun = ($tanggalMulai && $tanggalBerakhir)
-            ? $tanggalMulai->format('Y') . '-' . $tanggalBerakhir->format('Y')
+            ? $tanggalMulai->format('Y').'-'.$tanggalBerakhir->format('Y')
             : now()->format('Y');
 
         $tte ??= EtamTte::query()
@@ -498,8 +599,8 @@ class AdmBidangPpController extends Controller
     }
 
     /**
-    * Form unggah dokumen SK final.
-    */
+     * Form unggah dokumen SK final.
+     */
     public function formUnggahSk($id)
     {
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama'])
@@ -511,8 +612,8 @@ class AdmBidangPpController extends Controller
     }
 
     /**
-    * Simpan dokumen SK final ke kolom dok_produk_akhir.
-    */
+     * Simpan dokumen SK final ke kolom dok_produk_akhir.
+     */
     public function submitUnggahSk(Request $request, $id)
     {
         // ===== DEBUG SEMENTARA =====
@@ -531,8 +632,8 @@ class AdmBidangPpController extends Controller
             'dok_produk_akhir' => 'required|file|mimes:pdf|max:5120', // max 5 MB
         ], [
             'dok_produk_akhir.required' => 'Dokumen SK wajib diunggah.',
-            'dok_produk_akhir.mimes'    => 'Dokumen harus berformat PDF.',
-            'dok_produk_akhir.max'      => 'Ukuran dokumen maksimal 5 MB.',
+            'dok_produk_akhir.mimes' => 'Dokumen harus berformat PDF.',
+            'dok_produk_akhir.max' => 'Ukuran dokumen maksimal 5 MB.',
         ]);
 
         DB::beginTransaction();
@@ -564,15 +665,16 @@ class AdmBidangPpController extends Controller
             );
 
             return response()->json([
-                'status'   => true,
-                'message'  => 'Dokumen SK berhasil diunggah.',
+                'status' => true,
+                'message' => 'Dokumen SK berhasil diunggah.',
                 'redirect' => route('hi.pp.admbidang.detail', $ajuan->id),
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+
             return response()->json([
-                'status'  => false,
-                'message' => 'Gagal mengunggah: ' . $e->getMessage(),
+                'status' => false,
+                'message' => 'Gagal mengunggah: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -593,8 +695,8 @@ class AdmBidangPpController extends Controller
             'dok_final_konsep_pp' => 'required|file|mimes:pdf|max:10240', // max 10 MB
         ], [
             'dok_final_konsep_pp.required' => 'Dokumen final konsep PP wajib diunggah.',
-            'dok_final_konsep_pp.mimes'    => 'Dokumen harus berformat PDF.',
-            'dok_final_konsep_pp.max'      => 'Ukuran dokumen maksimal 10 MB.',
+            'dok_final_konsep_pp.mimes' => 'Dokumen harus berformat PDF.',
+            'dok_final_konsep_pp.max' => 'Ukuran dokumen maksimal 10 MB.',
         ]);
 
         DB::beginTransaction();
@@ -613,8 +715,8 @@ class AdmBidangPpController extends Controller
 
                 $ajuan->update([
                     'dok_final_konsep_pp' => $path,
-                    'verifikasi_admin'    => 8,
-                    'verifikasi_kasi'     => 8,
+                    'verifikasi_admin' => 8,
+                    'verifikasi_kasi' => 8,
                 ]);
             }
 
@@ -630,15 +732,16 @@ class AdmBidangPpController extends Controller
             );
 
             return response()->json([
-                'status'   => true,
-                'message'  => 'Dokumen final konsep PP berhasil diunggah. Status: Selesai.',
+                'status' => true,
+                'message' => 'Dokumen final konsep PP berhasil diunggah. Status: Selesai.',
                 'redirect' => route('hi.pp.admbidang.detail', $ajuan->id),
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+
             return response()->json([
-                'status'  => false,
-                'message' => 'Gagal mengunggah: ' . $e->getMessage(),
+                'status' => false,
+                'message' => 'Gagal mengunggah: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -647,14 +750,14 @@ class AdmBidangPpController extends Controller
     {
         if ($request->ajax()) {
             $datas = EtamHiPpAjuan::select(
-                    'id',
-                    'jenis_ajuan',
-                    'perusahaan_id',
-                    'nomor',
-                    'tanggal_berlaku_pp_baru',
-                    'nomor_sk',
-                    'created_at'
-                )
+                'id',
+                'jenis_ajuan',
+                'perusahaan_id',
+                'nomor',
+                'tanggal_berlaku_pp_baru',
+                'nomor_sk',
+                'created_at'
+            )
                 ->with([
                     'jenisAjuan:id,nama',
                     'perusahaan:id,name',
@@ -670,7 +773,7 @@ class AdmBidangPpController extends Controller
 
             // Filter opsional: hanya yang sudah expired
             if ($request->filter === 'expired') {
-                $datas->whereRaw("
+                $datas->whereRaw('
                     DATE_ADD(tanggal_berlaku_pp_baru, INTERVAL
                         CASE jenis_ajuan
                             WHEN 2 THEN 2
@@ -678,12 +781,12 @@ class AdmBidangPpController extends Controller
                             ELSE 1
                         END YEAR
                     ) <= CURDATE()
-                ");
+                ');
             }
 
             // Filter opsional: yang akan expired (belum expired)
             if ($request->filter === 'akan_expired') {
-                $datas->whereRaw("
+                $datas->whereRaw('
                     DATE_ADD(tanggal_berlaku_pp_baru, INTERVAL
                         CASE jenis_ajuan
                             WHEN 2 THEN 2
@@ -691,7 +794,7 @@ class AdmBidangPpController extends Controller
                             ELSE 1
                         END YEAR
                     ) > CURDATE()
-                ");
+                ');
             }
 
             $datas->orderBy('tanggal_berlaku_pp_baru', 'asc');
@@ -711,7 +814,7 @@ class AdmBidangPpController extends Controller
                 })
                 ->addColumn('tanggal_mulai', function ($data) {
                     return $data->tanggal_berlaku_pp_baru
-                        ? \Carbon\Carbon::parse($data->tanggal_berlaku_pp_baru)->format('d-m-Y')
+                        ? Carbon::parse($data->tanggal_berlaku_pp_baru)->format('d-m-Y')
                         : '-';
                 })
                 ->addColumn('tanggal_expired', function ($data) {
@@ -719,21 +822,22 @@ class AdmBidangPpController extends Controller
                 })
                 ->addColumn('sisa_hari', function ($data) {
                     $expired = $this->hitungExpired($data);
-                    $hari    = (int) now()->startOfDay()->diffInDays($expired->startOfDay(), false);
+                    $hari = (int) now()->startOfDay()->diffInDays($expired->startOfDay(), false);
 
                     if ($hari < 0) {
-                        return '<span class="badge bg-danger">Sudah expired ' . abs($hari) . ' hari</span>';
+                        return '<span class="badge bg-danger">Sudah expired '.abs($hari).' hari</span>';
                     } elseif ($hari <= 30) {
-                        return '<span class="badge bg-warning">' . $hari . ' hari lagi</span>';
+                        return '<span class="badge bg-warning">'.$hari.' hari lagi</span>';
                     } elseif ($hari <= 90) {
-                        return '<span class="badge bg-info">' . $hari . ' hari lagi</span>';
+                        return '<span class="badge bg-info">'.$hari.' hari lagi</span>';
                     } else {
-                        return '<span class="badge bg-success">' . $hari . ' hari lagi</span>';
+                        return '<span class="badge bg-success">'.$hari.' hari lagi</span>';
                     }
                 })
                 ->addColumn('options', function ($data) {
                     $detailUrl = route('hi.pp.admbidang.detail', $data->id);
-                    return '<a href="' . $detailUrl . '" class="btn btn-sm btn-info">Detail</a>';
+
+                    return '<a href="'.$detailUrl.'" class="btn btn-sm btn-info">Detail</a>';
                 })
                 ->rawColumns(['sisa_hari', 'options'])
                 ->make(true);
@@ -757,8 +861,8 @@ class AdmBidangPpController extends Controller
      */
     public function reportData(Request $request)
     {
-        $tahun      = (int) ($request->tahun ?? now()->year);
-        $jenisId    = $request->jenis_ajuan; // optional
+        $tahun = (int) ($request->tahun ?? now()->year);
+        $jenisId = $request->jenis_ajuan; // optional
 
         // Base query
         $base = EtamHiPpAjuan::query()
@@ -770,14 +874,14 @@ class AdmBidangPpController extends Controller
 
         // ====== 1. RINGKASAN ======
         $ringkasan = [
-            'total'            => (clone $base)->count(),
+            'total' => (clone $base)->count(),
             'total_perusahaan' => (clone $base)->distinct('perusahaan_id')->count('perusahaan_id'),
-            'menunggu'         => (clone $base)->where('verifikasi_admin', 0)->where('verifikasi_kasi', 0)->count(),
-            'acc_admin'        => (clone $base)->where('verifikasi_admin', 1)->count(),
-            'revisi_admin'     => (clone $base)->where('verifikasi_admin', 2)->count(),
-            'acc_kasi'         => (clone $base)->where('verifikasi_kasi', 1)->count(),
-            'revisi_kasi'      => (clone $base)->where('verifikasi_kasi', 2)->count(),
-            'selesai'          => (clone $base)->where('verifikasi_admin', 8)->where('verifikasi_kasi', 8)->count(),
+            'menunggu' => (clone $base)->where('verifikasi_admin', 0)->where('verifikasi_kasi', 0)->count(),
+            'acc_admin' => (clone $base)->where('verifikasi_admin', 1)->count(),
+            'revisi_admin' => (clone $base)->where('verifikasi_admin', 2)->count(),
+            'acc_kasi' => (clone $base)->where('verifikasi_kasi', 1)->count(),
+            'revisi_kasi' => (clone $base)->where('verifikasi_kasi', 2)->count(),
+            'selesai' => (clone $base)->where('verifikasi_admin', 8)->where('verifikasi_kasi', 8)->count(),
         ];
 
         // ====== 2. PER JENIS AJUAN ======
@@ -788,7 +892,7 @@ class AdmBidangPpController extends Controller
             ->get()
             ->map(fn ($row) => [
                 'jenis_ajuan' => $row->jenisAjuan->nama ?? '-',
-                'total'       => (int) $row->total,
+                'total' => (int) $row->total,
             ]);
 
         // ====== 3. REKAP DETAIL PER JENIS (status breakdown) ======
@@ -799,12 +903,12 @@ class AdmBidangPpController extends Controller
                     ->where('jenis_ajuan', $j->id);
 
                 return [
-                    'jenis'    => $j->nama,
-                    'total'    => (clone $q)->count(),
+                    'jenis' => $j->nama,
+                    'total' => (clone $q)->count(),
                     'menunggu' => (clone $q)->where('verifikasi_admin', 0)->where('verifikasi_kasi', 0)->count(),
-                    'revisi'   => (clone $q)->where('verifikasi_admin', 2)->orWhere('verifikasi_kasi', 2)->count(),
-                    'acc'      => (clone $q)->where('verifikasi_admin', 1)->orWhere('verifikasi_kasi', 1)->count(),
-                    'selesai'  => (clone $q)->where('verifikasi_admin', 8)->where('verifikasi_kasi', 8)->count(),
+                    'revisi' => (clone $q)->where('verifikasi_admin', 2)->orWhere('verifikasi_kasi', 2)->count(),
+                    'acc' => (clone $q)->where('verifikasi_admin', 1)->orWhere('verifikasi_kasi', 1)->count(),
+                    'selesai' => (clone $q)->where('verifikasi_admin', 8)->where('verifikasi_kasi', 8)->count(),
                 ];
             });
 
@@ -812,17 +916,17 @@ class AdmBidangPpController extends Controller
         $bulan = [];
         for ($i = 1; $i <= 12; $i++) {
             $bulan[] = [
-                'bulan'   => \Carbon\Carbon::create($tahun, $i, 1)->translatedFormat('M'),
-                'total'   => EtamHiPpAjuan::whereYear('created_at', $tahun)
-                                ->whereMonth('created_at', $i)
-                                ->when($jenisId, fn ($q) => $q->where('jenis_ajuan', $jenisId))
-                                ->count(),
+                'bulan' => Carbon::create($tahun, $i, 1)->translatedFormat('M'),
+                'total' => EtamHiPpAjuan::whereYear('created_at', $tahun)
+                    ->whereMonth('created_at', $i)
+                    ->when($jenisId, fn ($q) => $q->where('jenis_ajuan', $jenisId))
+                    ->count(),
                 'selesai' => EtamHiPpAjuan::whereYear('created_at', $tahun)
-                                ->whereMonth('created_at', $i)
-                                ->where('verifikasi_admin', 8)
-                                ->where('verifikasi_kasi', 8)
-                                ->when($jenisId, fn ($q) => $q->where('jenis_ajuan', $jenisId))
-                                ->count(),
+                    ->whereMonth('created_at', $i)
+                    ->where('verifikasi_admin', 8)
+                    ->where('verifikasi_kasi', 8)
+                    ->when($jenisId, fn ($q) => $q->where('jenis_ajuan', $jenisId))
+                    ->count(),
             ];
         }
 
@@ -836,20 +940,20 @@ class AdmBidangPpController extends Controller
             ->limit(10)
             ->get()
             ->map(fn ($row) => [
-                'perusahaan'  => $row->perusahaan->penyedia->name
+                'perusahaan' => $row->perusahaan->penyedia->name
                                     ?? $row->perusahaan->name
                                     ?? '-',
                 'total_ajuan' => (int) $row->total_ajuan,
             ]);
 
         return response()->json([
-            'status'          => true,
-            'tahun'           => $tahun,
-            'ringkasan'       => $ringkasan,
-            'per_jenis'       => $perJenis,
+            'status' => true,
+            'tahun' => $tahun,
+            'ringkasan' => $ringkasan,
+            'per_jenis' => $perJenis,
             'rekap_per_jenis' => $rekapPerJenis,
-            'tren_bulanan'    => $bulan,
-            'top_perusahaan'  => $topPerusahaan,
+            'tren_bulanan' => $bulan,
+            'top_perusahaan' => $topPerusahaan,
         ]);
     }
 
@@ -859,9 +963,9 @@ class AdmBidangPpController extends Controller
      * - Jenis 1 (Perpanjangan) & 3 (Perpanjangan 1 Tahun) → 1 tahun
      * Kurangi 1 hari supaya pas di hari terakhir.
      */
-    private function hitungExpired($data): \Carbon\Carbon
+    private function hitungExpired($data): Carbon
     {
-        $mulai = \Carbon\Carbon::parse($data->tanggal_berlaku_pp_baru);
+        $mulai = Carbon::parse($data->tanggal_berlaku_pp_baru);
         $tahun = in_array((int) $data->jenis_ajuan, [2, 4]) ? 2 : 1;
 
         return $mulai->copy()->addYears($tahun)->subDay();
@@ -879,5 +983,75 @@ class AdmBidangPpController extends Controller
             default:
                 return '<span class="badge bg-secondary">Menunggu</span>';
         }
+    }
+
+    private function ajuanQuery(Request $request): Builder
+    {
+        $query = EtamHiPpAjuan::query();
+        $this->applyAjuanFilters($query, $request);
+
+        return $query;
+    }
+
+    private function applyAjuanFilters(Builder $query, Request $request): void
+    {
+        if ($request->filled('filter_status') && $request->input('filter_status') !== '') {
+            $status = (int) $request->input('filter_status');
+            if (array_key_exists($status, EtamHiPpAjuan::statusAdminFilterLabels())) {
+                $query->where('verifikasi_admin', $status);
+            }
+        }
+
+        if ($request->filled('tanggal_start')) {
+            $query->whereDate('created_at', '>=', $request->input('tanggal_start'));
+        }
+
+        if ($request->filled('tanggal_end')) {
+            $query->whereDate('created_at', '<=', $request->input('tanggal_end'));
+        }
+    }
+
+    /**
+     * @param  Collection<int, EtamHiPpAjuan>  $rows
+     */
+    private function buildAjuanExcelContent(Collection $rows): string
+    {
+        $csv = fopen('php://temp', 'r+');
+        fwrite($csv, "\xEF\xBB\xBF");
+        fputcsv($csv, [
+            'No',
+            'ID',
+            'Jenis Ajuan',
+            'Perusahaan',
+            'Nomor',
+            'Tanggal',
+            'Status Admin',
+            'Status Kasi',
+            'Nomor SK',
+            'Tanggal Berlaku PP',
+            'Dibuat',
+        ], ';');
+
+        foreach ($rows as $index => $row) {
+            fputcsv($csv, [
+                $index + 1,
+                $row->id,
+                $row->jenisAjuan->nama ?? '',
+                $row->profilPenyedia->name ?? $row->perusahaan->name ?? '',
+                $row->nomor ?? '',
+                optional($row->tanggal)->format('d-m-Y') ?? '',
+                EtamHiPpAjuan::statusAdminLabel($row->verifikasi_admin),
+                EtamHiPpAjuan::statusAdminLabel($row->verifikasi_kasi),
+                $row->nomor_sk ?? '',
+                optional($row->tanggal_berlaku_pp_baru)->format('d-m-Y') ?? '',
+                optional($row->created_at)->format('d-m-Y H:i') ?? '',
+            ], ';');
+        }
+
+        rewind($csv);
+        $content = stream_get_contents($csv) ?: '';
+        fclose($csv);
+
+        return $content;
     }
 }

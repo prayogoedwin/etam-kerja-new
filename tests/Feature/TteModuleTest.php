@@ -9,11 +9,14 @@ use App\Models\EtamStruktur;
 use App\Models\EtamTte;
 use App\Models\EtamTteLog;
 use App\Models\HI\PP\EtamHiPpAjuan;
+use App\Models\Pengawasan\K3\EtamPengawasanK3Kategori;
+use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
 use App\Models\User;
 use App\Models\UserPencari;
 use App\Services\Blk\BlkSertifikatKelulusanService;
 use App\Services\Tte\DsClient;
 use App\Services\Tte\TteQueue;
+use App\Services\Tte\TteService;
 use App\Services\Tte\TteVerifikasi;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Storage;
@@ -750,6 +753,69 @@ class TteModuleTest extends TestCase
         ]))
             ->assertNotFound()
             ->assertSee('Kode verifikasi tidak ditemukan');
+    }
+
+    public function test_tombol_detail_mengarah_ke_sumber_modul(): void
+    {
+        $peserta = $this->buatPesertaBlk('34', 'Detail dari Menu TTE');
+        $tteBlk = app(TteQueue::class)->ajukanBlkUptd($peserta);
+        $urlBlk = route('blk.pelatihan.peserta.show', [$peserta->blk_pelatihan_id, $peserta->id]);
+
+        $this->assertSame($urlBlk, app(TteService::class)->urlDetailUntuk($tteBlk));
+
+        $kepala = $this->makeUser('kepala-balai', ['kode_struktur' => '34', 'lokasi_kerja' => '64']);
+        $options = collect($this->actingAs($kepala)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('tte.menunggu'))
+            ->assertOk()
+            ->json('data'))
+            ->firstWhere('id', $tteBlk->id)['options'] ?? '';
+
+        $this->assertStringContainsString('>Detail</a>', $options);
+        $this->assertStringContainsString($urlBlk, $options);
+        $this->assertStringContainsString('btn-ttd-satu', $options);
+
+        $penyedia = $this->makeUser('penyedia-kerja');
+        $ajuan = EtamHiPpAjuan::create([
+            'jenis_ajuan' => 1,
+            'perusahaan_id' => $penyedia->id,
+            'created_by' => $penyedia->id,
+        ]);
+        $tteHi = EtamTte::create([
+            'nama_modul' => 'hi_pp',
+            'nama_table' => 'etam_hi_pp_ajuan',
+            'id_refrensi' => $ajuan->id,
+            'kolom_status_refrensi' => 'status_ttd',
+            'status' => EtamTte::STATUS_MENUNGGU,
+        ]);
+        $this->assertSame(
+            route('hi.pp.admbidang.detail', $ajuan->id),
+            app(TteService::class)->urlDetailUntuk($tteHi)
+        );
+
+        $kategori = EtamPengawasanK3Kategori::query()->first()
+            ?? EtamPengawasanK3Kategori::create([
+                'nama' => 'Listrik',
+                'kode' => 'LIS',
+            ]);
+        $suket = EtamPjk3Suket::create([
+            'pjk3_penyedia_id' => $penyedia->id,
+            'perusahaan_id' => $penyedia->id,
+            'kategori_id' => $kategori->id,
+            'status' => 0,
+            'created_by' => $penyedia->id,
+        ]);
+        $tteSuket = EtamTte::create([
+            'nama_modul' => 'suket_k3',
+            'nama_table' => 'etam_pjk3_suket',
+            'id_refrensi' => $suket->id,
+            'kolom_status_refrensi' => 'status',
+            'status' => EtamTte::STATUS_MENUNGGU,
+        ]);
+        $this->assertSame(
+            route('pengawasan.suket.admin.show', $suket->id),
+            app(TteService::class)->urlDetailUntuk($tteSuket)
+        );
     }
 
     private function buatPesertaBlk(string $kodeStruktur, string $nama, int $statusTtd = EtamBlkPelatihanPeserta::TTD_DIAJUKAN_UPTD): EtamBlkPelatihanPeserta

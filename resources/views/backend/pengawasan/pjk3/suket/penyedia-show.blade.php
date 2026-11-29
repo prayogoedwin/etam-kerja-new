@@ -30,7 +30,7 @@
 
                 @if ((int) $suket->status >= \App\Models\Pengawasan\Pjk3\EtamPjk3Suket::STATUS_DRAFT)
                     <a href="{{ route('pengawasan.suket.penyedia.cetak-lhpp', $suket->id) }}" target="_blank"
-                        class="btn btn-primary mb-2">Cetak LHPP</a>
+                        class="btn btn-primary mb-2">Cetak LHA</a>
                     <a href="{{ route('pengawasan.suket.penyedia.cetak-suket', $suket->id) }}" target="_blank"
                         class="btn btn-success mb-2">Cetak Suket</a>
                 @endif

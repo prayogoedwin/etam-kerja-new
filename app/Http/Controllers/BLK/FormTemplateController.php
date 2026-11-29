@@ -6,10 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\BLK\EtamBlk;
 use App\Models\BLK\EtamBlkForm;
 use App\Models\BLK\EtamBlkFormPertanyaan;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class FormTemplateController extends Controller
@@ -43,11 +47,18 @@ class FormTemplateController extends Controller
                 })
                 ->addColumn('options', function (EtamBlkForm $data) use ($jenis) {
                     $editUrl = route('blk.form.edit', [$jenis, $data->id]);
+                    $html = '<a href="'.$editUrl.'" class="btn btn-primary btn-sm">Edit</a> ';
+                    if ($jenis === EtamBlkForm::JENIS_CBT) {
+                        $pdfTanpa = route('blk.form.pdf', [$jenis, $data->id]);
+                        $pdfKunci = route('blk.form.pdf', [$jenis, $data->id, 'dengan_kunci' => 1]);
+                        $html .= '<a href="'.$pdfTanpa.'" class="btn btn-outline-danger btn-sm" target="_blank">PDF</a> ';
+                        $html .= '<a href="'.$pdfKunci.'" class="btn btn-danger btn-sm" target="_blank">PDF + Kunci</a> ';
+                    } else {
+                        $html .= '<a href="'.route('blk.form.pdf', [$jenis, $data->id]).'" class="btn btn-outline-danger btn-sm" target="_blank">PDF</a> ';
+                    }
+                    $html .= '<button class="btn btn-danger btn-sm" onclick="confirmDelete('.$data->id.')">Hapus</button>';
 
-                    return '
-                        <a href="'.$editUrl.'" class="btn btn-primary btn-sm">Edit</a>
-                        <button class="btn btn-danger btn-sm" onclick="confirmDelete('.$data->id.')">Hapus</button>
-                    ';
+                    return $html;
                 })
                 ->rawColumns(['options'])
                 ->make(true);
@@ -128,6 +139,33 @@ class FormTemplateController extends Controller
         $judul = EtamBlkForm::jenisLabels()[$jenis];
 
         return view('backend.blk.form.builder', compact('jenis', 'judul', 'form', 'blkOptions', 'pertanyaan', 'isBlkStaff'));
+    }
+
+    public function pdf(Request $request, string $jenis, string $id)
+    {
+        $this->assertJenis($jenis);
+        $this->assertCanManage();
+
+        $form = EtamBlkForm::with(['blk:id,nama_lembaga', 'pertanyaan'])
+            ->where('jenis', $jenis)
+            ->findOrFail($id);
+        if (! $this->canAccessBlk((int) $form->blk_id)) {
+            abort(403);
+        }
+
+        $denganKunci = $jenis === EtamBlkForm::JENIS_CBT && $request->boolean('dengan_kunci');
+        $judul = EtamBlkForm::jenisLabels()[$jenis];
+        $slug = Str::slug((string) $form->nama) ?: $jenis;
+        $filename = 'template-'.$jenis.'-'.$slug.($denganKunci ? '-kunci' : '').'.pdf';
+
+        return Pdf::loadView('backend.blk.form.cetak-template', [
+            'form' => $form,
+            'jenis' => $jenis,
+            'judul' => $judul,
+            'denganKunci' => $denganKunci,
+        ])
+            ->setPaper('a4', 'portrait')
+            ->download($filename);
     }
 
     public function update(Request $request, string $jenis, string $id)
@@ -248,7 +286,7 @@ class FormTemplateController extends Controller
                 $kunciIndex = (int) ($item['kunci_index'] ?? -1);
                 $kunci = $pilihan[$kunciIndex] ?? null;
                 if (! filled($kunci)) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
+                    throw ValidationException::withMessages([
                         'pertanyaan.'.$index.'.kunci_index' => 'Kunci jawaban soal ke '.($index + 1).' belum diisi.',
                     ]);
                 }
@@ -283,7 +321,7 @@ class FormTemplateController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, EtamBlk>
+     * @return Collection<int, EtamBlk>
      */
     private function blkOptions()
     {

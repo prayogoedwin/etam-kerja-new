@@ -183,6 +183,10 @@ class TteController extends Controller
                     if ($waiting) {
                         $html .= '<button type="button" class="btn btn-primary btn-sm btn-ttd-satu" data-id="'.$row->id.'" data-judul="'.e($this->tte->judulUntuk($row)).'">TTD</button>';
                     }
+                    $urlDetail = $this->tte->urlDetailUntuk($row);
+                    if ($urlDetail) {
+                        $html .= ' <a class="btn btn-outline-info btn-sm" href="'.e($urlDetail).'">Detail</a>';
+                    }
                     if ($row->token_verifikasi && $row->nama_modul) {
                         $html .= ' <a class="btn btn-outline-secondary btn-sm" target="_blank" href="'.e($this->verifikasi->urlUntuk($row)).'">Berkas</a>';
                     }

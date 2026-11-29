@@ -30,4 +30,7 @@ interface TteModuleHandler
     public function setelahGagal(EtamTte $tte): void;
 
     public function siapkanBerkasDs(EtamTte $tte): void;
+
+    /** URL halaman detail sumber dokumen (BLK/HI/Suket). Null jika tidak tersedia. */
+    public function urlDetail(EtamTte $tte): ?string;
 }

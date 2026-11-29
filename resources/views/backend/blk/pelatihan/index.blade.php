@@ -37,13 +37,17 @@
                             <div class="card-body">
                                 <div class="row align-items-center m-l-0">
                                     <div class="col-sm-6"></div>
-                                    @if ($canManage)
-                                        <div class="col-sm-6 text-end">
+                                    <div class="col-sm-6 text-end">
+                                        @if ($canManage)
+                                            <a href="{{ route('blk.pelatihan.export') }}"
+                                                class="btn btn-outline-success btn-sm btn-round has-ripple">
+                                                Download Excel
+                                            </a>
                                             <a href="{{ route('blk.pelatihan.create') }}"
                                                 class="btn btn-success btn-sm btn-round has-ripple"><i
                                                     class="feather icon-plus"></i> Add Data</a>
-                                        </div>
-                                    @endif
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="table-responsive">
                                     <table id="simpletable" class="table table-bordered table-striped mb-0">

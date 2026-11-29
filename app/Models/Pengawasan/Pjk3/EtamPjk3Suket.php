@@ -37,7 +37,13 @@ class EtamPjk3Suket extends Model
 
     public const STATUS_TTD_PENGAWAS = 3;
 
-    public const STATUS_TTD_KADIS = 4;
+    public const STATUS_KE_KASI = 4;
+
+    public const STATUS_KE_KABID = 5;
+
+    public const STATUS_ACC_KABID = 6;
+
+    public const STATUS_TTD_KADIS = 7;
 
     public const TTE_DOK_LHPP = 'lhpp';
 
@@ -50,7 +56,29 @@ class EtamPjk3Suket extends Model
             self::STATUS_DISPO => 'Diproses',
             self::STATUS_DRAFT => 'Diproses',
             self::STATUS_TTD_PENGAWAS => 'Diproses',
+            self::STATUS_KE_KASI => 'Diproses',
+            self::STATUS_KE_KABID => 'Diproses',
+            self::STATUS_ACC_KABID => 'Diproses',
             self::STATUS_TTD_KADIS => 'Selesai',
+        ];
+    }
+
+    /**
+     * Label status untuk filter/admin (tahapan penuh).
+     *
+     * @return array<int, string>
+     */
+    public static function statusAdminFilterLabels(): array
+    {
+        return [
+            self::STATUS_DIAJUKAN => 'Diajukan',
+            self::STATUS_DISPO => 'Disposisi Kasi',
+            self::STATUS_DRAFT => 'Pemeriksaan',
+            self::STATUS_TTD_PENGAWAS => 'TTD Pengawas',
+            self::STATUS_KE_KASI => 'Ajuan ke Kasi',
+            self::STATUS_KE_KABID => 'Ajuan ke Kabid',
+            self::STATUS_ACC_KABID => 'ACC Kabid',
+            self::STATUS_TTD_KADIS => 'TTD Kadis',
         ];
     }
 
@@ -91,16 +119,29 @@ class EtamPjk3Suket extends Model
     {
         if ($admin) {
             $status = (int) $this->status;
+            $map = [
+                self::STATUS_DIAJUKAN => 0,
+                self::STATUS_DISPO => 1,
+                self::STATUS_DRAFT => 2,
+                self::STATUS_TTD_PENGAWAS => 3,
+                self::STATUS_KE_KASI => 4,
+                self::STATUS_KE_KABID => 5,
+                self::STATUS_ACC_KABID => 6,
+                self::STATUS_TTD_KADIS => 7,
+            ];
 
             return [
-                'current' => min($status, self::STATUS_TTD_KADIS),
+                'current' => $map[$status] ?? 0,
                 'selesai' => $status >= self::STATUS_TTD_KADIS,
                 'steps' => [
                     ['label' => 'Diajukan', 'label_full' => 'Diajukan', 'hint' => 'Menunggu disposisi'],
                     ['label' => 'Disposisi', 'label_full' => 'Disposisi Kasi', 'hint' => 'Diteruskan ke pengawas'],
-                    ['label' => 'Periksa', 'label_full' => 'Pemeriksaan', 'hint' => 'Pengawas mengisi LHPP'],
-                    ['label' => 'TTD Pws', 'label_full' => 'TTD Pengawas', 'hint' => 'LHPP ditandatangani pengawas'],
-                    ['label' => 'TTD Kadis', 'label_full' => 'TTD Kadis', 'hint' => 'Suket terbit'],
+                    ['label' => 'Periksa', 'label_full' => 'Pemeriksaan', 'hint' => 'Pengawas mengisi LHA'],
+                    ['label' => 'TTD Pws', 'label_full' => 'TTD Pengawas', 'hint' => 'LHA & Suket ditandatangani pengawas'],
+                    ['label' => 'Ke Kasi', 'label_full' => 'Ajuan ke Kasi', 'hint' => 'Admin mengajukan ke Kasi'],
+                    ['label' => 'Ke Kabid', 'label_full' => 'Ajuan ke Kabid', 'hint' => 'Kasi mengajukan ke Kabid'],
+                    ['label' => 'ACC Kabid', 'label_full' => 'ACC Kabid', 'hint' => 'Menunggu TTE Kepala Dinas'],
+                    ['label' => 'TTD Kadis', 'label_full' => 'TTD Kadis', 'hint' => 'LHA & Suket ditandatangani Kadis'],
                 ],
             ];
         }
@@ -256,5 +297,10 @@ class EtamPjk3Suket extends Model
     public function kasi(): BelongsTo
     {
         return $this->belongsTo(User::class, 'kasi_id');
+    }
+
+    public function riwayat(): HasMany
+    {
+        return $this->hasMany(EtamPjk3SuketRiwayat::class, 'suket_id')->orderByDesc('id');
     }
 }

@@ -2,25 +2,28 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
-use App\Models\UserPencari;
-use App\Models\UserPenyedia;
-use App\Models\UserBkk;
-use App\Models\EtamInfografis;
+use App\Models\BLK\EtamBlk;
+use App\Models\BLK\EtamBlkPelatihan;
 use App\Models\EtamBerita;
 use App\Models\EtamFaq;
 use App\Models\EtamGaleri;
+use App\Models\EtamInfografis;
 use App\Models\EtamJobFair;
 use App\Models\Lowongan;
+use App\Models\User;
+use App\Models\UserBkk;
+use App\Models\UserPencari;
+use App\Models\UserPenyedia;
 use Illuminate\Http\Request;
-use Spatie\Permission\Models\Role;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Spatie\Permission\Models\Role;
 
 class DepanController extends Controller
 {
-    //index
+    // index
     public function index()
     {
         // return view('depan.depan_index');
@@ -52,8 +55,6 @@ class DepanController extends Controller
         return view('depan.depan_index', compact('faq', 'beritaTerbaru', 'lowonganDisetujui15', 'pencari', 'lowongan', 'penyedia'));
     }
 
-
-
     public function bkk()
     {
         // Mengambil data yang kolom deleted_at nya NULL (belum di-soft delete)
@@ -72,7 +73,7 @@ class DepanController extends Controller
     public function register()
     {
         // Mengambil data agama menggunakan model Depan
-        $depanModel = new Depan();
+        $depanModel = new Depan;
         $data['agama'] = $depanModel->getAllAgama(); // Mendapatkan semua data agama
         $data['kabkota'] = $depanModel->getKabkotaByProvince();
 
@@ -94,7 +95,7 @@ class DepanController extends Controller
             ->where('deleted_at', null)
             ->where('tipe_lowongan', 0)
             ->when($judulLowongan, function ($query, $judulLowongan) {
-                return $query->where('judul_lowongan', 'like', '%' . $judulLowongan . '%');
+                return $query->where('judul_lowongan', 'like', '%'.$judulLowongan.'%');
             })
             ->when($pendidikanId, function ($query, $pendidikanId) {
                 return $query->where('pendidikan_id', $pendidikanId);
@@ -124,7 +125,7 @@ class DepanController extends Controller
             ->where('tipe_lowongan', 3)
             ->where('deleted_at', null)
             ->when($judulLowongan, function ($query, $judulLowongan) {
-                return $query->where('judul_lowongan', 'like', '%' . $judulLowongan . '%');
+                return $query->where('judul_lowongan', 'like', '%'.$judulLowongan.'%');
             })
             ->when($pendidikanId, function ($query, $pendidikanId) {
                 return $query->where('pendidikan_id', $pendidikanId);
@@ -153,7 +154,7 @@ class DepanController extends Controller
             ->where('tipe_lowongan', 4)
             ->where('deleted_at', null)
             ->when($judulLowongan, function ($query, $judulLowongan) {
-                return $query->where('judul_lowongan', 'like', '%' . $judulLowongan . '%');
+                return $query->where('judul_lowongan', 'like', '%'.$judulLowongan.'%');
             })
             ->when($pendidikanId, function ($query, $pendidikanId) {
                 return $query->where('pendidikan_id', $pendidikanId);
@@ -181,7 +182,7 @@ class DepanController extends Controller
             ->where('is_lowongan_disabilitas', 1)
             ->where('deleted_at', null)
             ->when($judulLowongan, function ($query, $judulLowongan) {
-                return $query->where('judul_lowongan', 'like', '%' . $judulLowongan . '%');
+                return $query->where('judul_lowongan', 'like', '%'.$judulLowongan.'%');
             })
             ->when($pendidikanId, function ($query, $pendidikanId) {
                 return $query->where('pendidikan_id', $pendidikanId);
@@ -202,6 +203,7 @@ class DepanController extends Controller
             ->where('status', 1)
             ->orderBy('created_at', 'desc')
             ->paginate(10);
+
         return view('depan.depan_infografis', compact('infografis'));
     }
 
@@ -211,6 +213,7 @@ class DepanController extends Controller
             ->where('status', 1)
             ->orderBy('created_at', 'desc')
             ->paginate(10);
+
         return view('depan.depan_galeri', compact('galeris'));
     }
 
@@ -221,6 +224,7 @@ class DepanController extends Controller
             ->where('status_verifikasi', 1)
             ->orderBy('created_at', 'desc')
             ->paginate(10);
+
         return view('depan.depan_jobfair', compact('jobfair'));
     }
 
@@ -231,7 +235,7 @@ class DepanController extends Controller
 
         // Query pencarian berdasarkan parameter
         $lowongan = Lowongan::where('jobfair_id', $id) // Lowongan yang disetuju
-            ->where('status_id',1)
+            ->where('status_id', 1)
             ->where('tipe_lowongan', 1)
             ->where('deleted_at', null)
             ->with(['postedBy:id,name', 'postedBy.penyedia:user_id,name'])
@@ -240,6 +244,63 @@ class DepanController extends Controller
             ->get();
 
         return view('depan.depan_jobfair_detail', compact('berita', 'lowongan'));
+    }
+
+    public function pelatihan(Request $request)
+    {
+        $nama = $request->input('nama_pelatihan');
+        $kabkotaId = $request->input('kabkota_id');
+        $blkId = $request->input('blk_id');
+
+        $pelatihan = EtamBlkPelatihan::query()
+            ->with(['blk.kabkota'])
+            ->whereNull('deleted_at')
+            ->where('status', EtamBlkPelatihan::STATUS_AKTIF)
+            ->where('pelatihan_untuk', EtamBlkPelatihan::UNTUK_PENCARI)
+            ->when($nama, fn ($q) => $q->where('nama_pelatihan', 'like', '%'.$nama.'%'))
+            ->when($blkId, fn ($q) => $q->where('blk_id', $blkId))
+            ->when($kabkotaId, function ($q) use ($kabkotaId) {
+                $q->whereHas('blk', fn ($blk) => $blk->where('kabkota_id', $kabkotaId));
+            })
+            ->orderByDesc('tanggal_pendaftaran')
+            ->paginate(9)
+            ->withQueryString();
+
+        $daftarBlk = EtamBlk::query()
+            ->whereNull('deleted_at')
+            ->orderBy('nama_lembaga')
+            ->get(['id', 'nama_lembaga', 'kabkota_id']);
+
+        return view('depan.depan_pelatihan', compact('pelatihan', 'daftarBlk'));
+    }
+
+    public function pelatihan_show(string $id)
+    {
+        $id = decode_url($id);
+        $pelatihan = EtamBlkPelatihan::query()
+            ->with(['blk.kabkota', 'syarat', 'fasilitas', 'kompetensiInti', 'kompetensiPenunjang'])
+            ->whereNull('deleted_at')
+            ->where('status', EtamBlkPelatihan::STATUS_AKTIF)
+            ->findOrFail($id);
+
+        return view('depan.depan_pelatihan_detail', compact('pelatihan'));
+    }
+
+    public function pelatihan_daftar(string $id)
+    {
+        $id = decode_url($id);
+        EtamBlkPelatihan::query()
+            ->whereNull('deleted_at')
+            ->where('status', EtamBlkPelatihan::STATUS_AKTIF)
+            ->findOrFail($id);
+
+        $target = route('blk.pelatihan.daftar', $id);
+
+        if (! Auth::check()) {
+            return redirect()->guest(route('login'));
+        }
+
+        return redirect()->to($target);
     }
 
     public function berita()
@@ -251,6 +312,7 @@ class DepanController extends Controller
             ->get();
 
         $data['beritas'] = $beritas;
+
         // echo json_encode($data);
         // die();
         return view('depan.depan_berita', $data);
@@ -290,7 +352,7 @@ class DepanController extends Controller
         $url_role = encode_url($request->role_dipilih);
         // dd($url_role);
 
-        return redirect()->to('depan/daftar?rl=' . $url_role);
+        return redirect()->to('depan/daftar?rl='.$url_role);
     }
 
     public function daftar(Request $request)
@@ -306,9 +368,9 @@ class DepanController extends Controller
         $nm_role = '';
         if ($decode_rl == 'pencari-kerja') {
             $nm_role = 'Pencari Kerja';
-        } else if ($decode_rl == 'penyedia-kerja') {
+        } elseif ($decode_rl == 'penyedia-kerja') {
             $nm_role = 'Penyedia Kerja';
-        } else if ($decode_rl == 'admin-bkk') {
+        } elseif ($decode_rl == 'admin-bkk') {
             $nm_role = 'Bursa Kerja Khusus';
         }
 
@@ -316,10 +378,10 @@ class DepanController extends Controller
         $data['kabkota'] = getKabkota();
         $data['jabatans'] = getJabatan();
 
-        $data['dt'] = array(
+        $data['dt'] = [
             'role' => $decode_rl,
-            'role_name' => $nm_role
-        );
+            'role_name' => $nm_role,
+        ];
 
         session()->forget('email_registered');
         // dd(session('email_registered'));
@@ -336,9 +398,9 @@ class DepanController extends Controller
         //     'wa' => $request->wa,
         // ]);
 
-        //start handling unfinish register (pencaker, penyedia, bkk)
+        // start handling unfinish register (pencaker, penyedia, bkk)
         $role = Role::where('name', $request->role)->first();
-        if($role->table_name == 'users_pencari'){
+        if ($role->table_name == 'users_pencari') {
             $sql = "
                 SELECT *
                 FROM users
@@ -347,34 +409,34 @@ class DepanController extends Controller
                 LIMIT 1
             ";
             $unfinish = DB::selectOne($sql, [$request->email]);
-            if($unfinish){
+            if ($unfinish) {
                 $unfinish_id = $unfinish->id;
 
                 $sqlcek =
-                "SELECT *
+                'SELECT *
                 FROM users_pencari
                 WHERE user_id = ?
-                AND ktp = ?";
+                AND ktp = ?';
 
                 $cekPencari = DB::selectOne($sqlcek, [$unfinish_id, $unfinish_id]);
-                if($cekPencari){
+                if ($cekPencari) {
                     session(['email_registered' => $request->email]);
                     session(['user_id_registered' => $unfinish_id]);
 
                     User::where('id', $unfinish_id)
-                    ->update([
-                        'password' => Hash::make($request->password)
-                    ]);
+                        ->update([
+                            'password' => Hash::make($request->password),
+                        ]);
 
                     return response()->json([
                         'status' => 6,
-                        'message' => 'Proses registrasi akun pencari kerja anda belum selesai, silahkan lanjutkan pengisian profil'
+                        'message' => 'Proses registrasi akun pencari kerja anda belum selesai, silahkan lanjutkan pengisian profil',
                     ]);
                 }
             }
         }
 
-        if($role->table_name == 'users_penyedia'){
+        if ($role->table_name == 'users_penyedia') {
             $sql = "
                 SELECT *
                 FROM users
@@ -383,34 +445,34 @@ class DepanController extends Controller
                 LIMIT 1
             ";
             $unfinish = DB::selectOne($sql, [$request->email]);
-            if($unfinish){
+            if ($unfinish) {
                 $unfinish_id = $unfinish->id;
 
                 $sqlcek =
-                "SELECT *
+                'SELECT *
                 FROM users_penyedia
                 WHERE user_id = ?
-                AND name = ?";
+                AND name = ?';
 
                 $cekPenyedia = DB::selectOne($sqlcek, [$unfinish_id, $unfinish_id]);
-                if($cekPenyedia){
+                if ($cekPenyedia) {
                     session(['email_registered' => $request->email]);
                     session(['user_id_registered' => $unfinish_id]);
 
                     User::where('id', $unfinish_id)
-                    ->update([
-                        'password' => Hash::make($request->password)
-                    ]);
+                        ->update([
+                            'password' => Hash::make($request->password),
+                        ]);
 
                     return response()->json([
                         'status' => 6,
-                        'message' => 'Proses registrasi akun perusahaan anda belum selesai, silahkan lanjutkan pengisian profil'
+                        'message' => 'Proses registrasi akun perusahaan anda belum selesai, silahkan lanjutkan pengisian profil',
                     ]);
                 }
             }
         }
 
-        if($role->table_name == 'users_bkk'){
+        if ($role->table_name == 'users_bkk') {
             $sql = "
                 SELECT *
                 FROM users
@@ -419,34 +481,33 @@ class DepanController extends Controller
                 LIMIT 1
             ";
             $unfinish = DB::selectOne($sql, [$request->email]);
-            if($unfinish){
+            if ($unfinish) {
                 $unfinish_id = $unfinish->id;
 
                 $sqlcek =
-                "SELECT *
+                'SELECT *
                 FROM users_bkk
                 WHERE user_id = ?
-                AND name = ?";
+                AND name = ?';
 
                 $cekBkk = DB::selectOne($sqlcek, [$unfinish_id, $unfinish_id]);
-                if($cekBkk){
+                if ($cekBkk) {
                     session(['email_registered' => $request->email]);
                     session(['user_id_registered' => $unfinish_id]);
 
                     User::where('id', $unfinish_id)
-                    ->update([
-                        'password' => Hash::make($request->password)
-                    ]);
+                        ->update([
+                            'password' => Hash::make($request->password),
+                        ]);
 
                     return response()->json([
                         'status' => 6,
-                        'message' => 'Proses registrasi akun BKK anda belum selesai, silahkan lanjutkan pengisian profil'
+                        'message' => 'Proses registrasi akun BKK anda belum selesai, silahkan lanjutkan pengisian profil',
                     ]);
                 }
             }
         }
-        //end handling unfinish register (pencaker, penyedia, bkk)
-
+        // end handling unfinish register (pencaker, penyedia, bkk)
 
         // $unfinish = User::where('email', $request->email)
         //     ->where('is_finished', 0)
@@ -456,7 +517,7 @@ class DepanController extends Controller
         if ($userEmail) {
             return response()->json([
                 'status' => 5,
-                'message' => 'Email sudah pernah terdaftar'
+                'message' => 'Email sudah pernah terdaftar',
             ]);
         }
 
@@ -467,16 +528,16 @@ class DepanController extends Controller
         if ($userWa) {
             return response()->json([
                 'status' => 0,
-                'message' => 'Nomor whatsapp sudah pernah terdaftar'
+                'message' => 'Nomor whatsapp sudah pernah terdaftar',
             ]);
         }
 
-        //create users
+        // create users
         $user = User::create([
             'name' => $request->email,
             'email' => $request->email,
             'whatsapp' => $request->wa,
-            'password' => $request->password
+            'password' => $request->password,
         ]);
         $userId = $user->id;
         $user->syncRoles($role->name);
@@ -487,7 +548,7 @@ class DepanController extends Controller
             // 'otp_created_at' => now()
         ]);
 
-        if($role->table_name == 'users_pencari'){
+        if ($role->table_name == 'users_pencari') {
             UserPencari::create([
                 'user_id' => $userId,
                 'ktp' => $userId,
@@ -518,11 +579,11 @@ class DepanController extends Controller
                 'posted_by' => $userId,
                 'updated_at' => now(), // Update the timestamp
                 'is_diterima' => 0,
-                'medsos' => null
+                'medsos' => null,
             ]);
         }
 
-        if($role->table_name == 'users_penyedia'){
+        if ($role->table_name == 'users_penyedia') {
             UserPenyedia::create([
                 'user_id' => $userId,
                 'name' => $userId,
@@ -549,7 +610,7 @@ class DepanController extends Controller
             ]);
         }
 
-        if($role->table_name == 'users_bkk'){
+        if ($role->table_name == 'users_bkk') {
             UserBkk::create([
                 'user_id' => $userId,
                 'no_sekolah' => $userId,
@@ -586,7 +647,7 @@ class DepanController extends Controller
         return response()->json([
             'status' => 1,
             'message' => 'Email dan nomor Whatsapp dapat digunakan',
-            'data' => $user
+            'data' => $user,
         ]);
     }
 
@@ -608,7 +669,7 @@ class DepanController extends Controller
         return response()->json([
             'status' => 1,
             'message' => 'Verifikasi kode OTP berhasil',
-            'session_email' => session('email_registered')
+            'session_email' => session('email_registered'),
         ]);
     }
 
@@ -656,7 +717,7 @@ class DepanController extends Controller
                 // 'updated_at',
                 // 'deleted_at',
                 'is_diterima' => 0,
-                'medsos' => $request->medsos
+                'medsos' => $request->medsos,
             ]);
 
             DB::commit();
@@ -667,10 +728,11 @@ class DepanController extends Controller
             // return back()->with('error', $th->getMessage());
             DB::rollBack();
             Log::error($th);
+
             // return back()->with('error', $th->getMessage());
             return response()->json([
                 'status' => 0,
-                'message' => $th->getMessage()
+                'message' => $th->getMessage(),
             ]);
         }
     }
@@ -695,7 +757,7 @@ class DepanController extends Controller
 
         $ex_tambang = '0';
         $exTambangParam = $request->input('ex_tbg');
-        if(short_decode_url($exTambangParam) == '1') {
+        if (short_decode_url($exTambangParam) == '1') {
             $ex_tambang = 1;
         }
 
@@ -710,43 +772,43 @@ class DepanController extends Controller
         try {
             // create
             UserPencari::where('user_id', $user->id)
-            ->update([
-                'ktp' => $request->nik,
-                'name' => $request->nama_lengkap,
-                'tempat_lahir' => $request->tempat_lahir,
-                'tanggal_lahir' => $request->tanggal_lahir,
-                'gender' => $request->gender_id,
-                'id_provinsi' => '64',
-                'id_kota' => $request->kabkota_id,
-                'id_kecamatan' => $request->kecamatan_id,
-                // 'id_desa' => $request->desa_id,
-                'alamat' => $request->alamat,
-                'kodepos' => $request->kodepos,
-                'id_pendidikan' => $request->pendidikan_id,
-                'id_jurusan' => $request->jurusan_id,
-                'tahun_lulus' => $request->tahun_lulus,
-                'id_status_perkawinan' => $request->status_perkawinan_id,
-                'id_agama' => $request->agama_id,
-                'id_jabatan_harapan' => $request->jabatan_harapan_id,
-                'foto' => null,
-                'status_id' => 1,
-                'is_alumni_bkk' => $is_alumni_bkk,
-                'bkk_id' => $bkk_id,
-                'toket' => null,
-                'disabilitas' => $request->disabilitas,
-                'jenis_disabilitas' => $request->jenis_disabilitas,
-                'keterangan_disabilitas' => $request->keterangan_disabilitas,
-                'posted_by' => $user->id,
-                'updated_at' => now(), // Update the timestamp
-                'is_diterima' => 0,
-                'medsos' => $request->medsos,
-                'ex_tambang' => $ex_tambang
-            ]);
+                ->update([
+                    'ktp' => $request->nik,
+                    'name' => $request->nama_lengkap,
+                    'tempat_lahir' => $request->tempat_lahir,
+                    'tanggal_lahir' => $request->tanggal_lahir,
+                    'gender' => $request->gender_id,
+                    'id_provinsi' => '64',
+                    'id_kota' => $request->kabkota_id,
+                    'id_kecamatan' => $request->kecamatan_id,
+                    // 'id_desa' => $request->desa_id,
+                    'alamat' => $request->alamat,
+                    'kodepos' => $request->kodepos,
+                    'id_pendidikan' => $request->pendidikan_id,
+                    'id_jurusan' => $request->jurusan_id,
+                    'tahun_lulus' => $request->tahun_lulus,
+                    'id_status_perkawinan' => $request->status_perkawinan_id,
+                    'id_agama' => $request->agama_id,
+                    'id_jabatan_harapan' => $request->jabatan_harapan_id,
+                    'foto' => null,
+                    'status_id' => 1,
+                    'is_alumni_bkk' => $is_alumni_bkk,
+                    'bkk_id' => $bkk_id,
+                    'toket' => null,
+                    'disabilitas' => $request->disabilitas,
+                    'jenis_disabilitas' => $request->jenis_disabilitas,
+                    'keterangan_disabilitas' => $request->keterangan_disabilitas,
+                    'posted_by' => $user->id,
+                    'updated_at' => now(), // Update the timestamp
+                    'is_diterima' => 0,
+                    'medsos' => $request->medsos,
+                    'ex_tambang' => $ex_tambang,
+                ]);
 
             User::where('id', $user->id)
-            ->update([
-                'is_finished' => 1
-            ]);
+                ->update([
+                    'is_finished' => 1,
+                ]);
 
             DB::commit();
 
@@ -756,10 +818,11 @@ class DepanController extends Controller
             // return back()->with('error', $th->getMessage());
             DB::rollBack();
             Log::error($th);
+
             // return back()->with('error', $th->getMessage());
             return response()->json([
                 'status' => 0,
-                'message' => $th->getMessage()
+                'message' => $th->getMessage(),
             ]);
         }
     }
@@ -786,37 +849,37 @@ class DepanController extends Controller
             // UserPenyedia::create([
             UserPenyedia::where('user_id', $user->id)
                 ->update([
-                // 'user_id' => $user->id,
-                'name' => $request->nama_perusahaan,
-                'luar_negri' => $request->luar_negri,
-                'deskripsi' => $request->deskripsi,
-                'jenis_perusahaan' => $request->jenis_perusahaan,
-                'nomor_sip3mi' => null,
-                'nib' => $request->nib,
-                'id_sektor' => $request->sektor_id,
-                'id_provinsi' => $request->provinsi_id,
-                'id_kota' => $request->kabkota_id,
-                'id_kecamatan' => $request->kecamatan_id,
-                // 'id_desa' => $request->desa_id,
-                'alamat' => $request->alamat,
-                'kodepos' => $request->kodepos,
-                'telpon' => $request->telpon,
-                'jabatan' => $request->jabatan,
-                'website' => $request->website,
-                'status_id' => 1,
-                'foto' => null,
-                'by_bkk_id' => $bkk_id,
-                'shared_by_id' => null,
-                'posted_by' => $user->id,
-                'created_at' => date('Y-m-d H:i:s'),
-                // 'updated_at',
-                // 'deleted_at',
-            ]);
+                    // 'user_id' => $user->id,
+                    'name' => $request->nama_perusahaan,
+                    'luar_negri' => $request->luar_negri,
+                    'deskripsi' => $request->deskripsi,
+                    'jenis_perusahaan' => $request->jenis_perusahaan,
+                    'nomor_sip3mi' => null,
+                    'nib' => $request->nib,
+                    'id_sektor' => $request->sektor_id,
+                    'id_provinsi' => $request->provinsi_id,
+                    'id_kota' => $request->kabkota_id,
+                    'id_kecamatan' => $request->kecamatan_id,
+                    // 'id_desa' => $request->desa_id,
+                    'alamat' => $request->alamat,
+                    'kodepos' => $request->kodepos,
+                    'telpon' => $request->telpon,
+                    'jabatan' => $request->jabatan,
+                    'website' => $request->website,
+                    'status_id' => 1,
+                    'foto' => null,
+                    'by_bkk_id' => $bkk_id,
+                    'shared_by_id' => null,
+                    'posted_by' => $user->id,
+                    'created_at' => date('Y-m-d H:i:s'),
+                    // 'updated_at',
+                    // 'deleted_at',
+                ]);
 
             User::where('id', $user->id)
-            ->update([
-                'is_finished' => 1
-            ]);
+                ->update([
+                    'is_finished' => 1,
+                ]);
 
             DB::commit();
 
@@ -826,10 +889,11 @@ class DepanController extends Controller
             // return back()->with('error', $th->getMessage());
             DB::rollBack();
             Log::error($th);
+
             // return back()->with('error', $th->getMessage());
             return response()->json([
                 'status' => 0,
-                'message' => $th->getMessage()
+                'message' => $th->getMessage(),
             ]);
         }
     }
@@ -847,35 +911,35 @@ class DepanController extends Controller
             // UserBkk::create([
             UserBkk::where('user_id', $user->id)
                 ->update([
-                // 'user_id' => $user->id,
-                'no_sekolah' => $request->no_sekolah,
-                'id_sekolah' => $request->id_sekolah,
-                'name' => $request->name,
-                'website' => $request->website,
-                'id_provinsi' => $request->provinsi_id,
-                'id_kota' => $request->kabkota_id,
-                'id_kecamatan' => $request->kecamatan_id,
-                'alamat' => $request->alamat,
-                'kodepos' => $request->kodepos,
-                // 'no_bkk' => $request->no_bkk,
-                'tanggal_aktif_bkk' => date('Y-m-d H:i:s'),
-                'tanggal_non_aktif_bkk' => null,
-                'telpon' => $request->telpon,
-                'hp' => $request->hp,
-                'contact_person' => $request->contact_person,
-                'jabatan' => $request->jabatan,
-                'foto' => null,
-                'status_id' => 1,
-                'tanggal_register' => date('Y-m-d H:i:s'),
-                'created_at' => date('Y-m-d H:i:s'),
-                // 'updated_at',
-                // 'deleted_at',
-            ]);
+                    // 'user_id' => $user->id,
+                    'no_sekolah' => $request->no_sekolah,
+                    'id_sekolah' => $request->id_sekolah,
+                    'name' => $request->name,
+                    'website' => $request->website,
+                    'id_provinsi' => $request->provinsi_id,
+                    'id_kota' => $request->kabkota_id,
+                    'id_kecamatan' => $request->kecamatan_id,
+                    'alamat' => $request->alamat,
+                    'kodepos' => $request->kodepos,
+                    // 'no_bkk' => $request->no_bkk,
+                    'tanggal_aktif_bkk' => date('Y-m-d H:i:s'),
+                    'tanggal_non_aktif_bkk' => null,
+                    'telpon' => $request->telpon,
+                    'hp' => $request->hp,
+                    'contact_person' => $request->contact_person,
+                    'jabatan' => $request->jabatan,
+                    'foto' => null,
+                    'status_id' => 1,
+                    'tanggal_register' => date('Y-m-d H:i:s'),
+                    'created_at' => date('Y-m-d H:i:s'),
+                    // 'updated_at',
+                    // 'deleted_at',
+                ]);
 
             User::where('id', $user->id)
-            ->update([
-                'is_finished' => 1
-            ]);
+                ->update([
+                    'is_finished' => 1,
+                ]);
 
             DB::commit();
 
@@ -885,10 +949,11 @@ class DepanController extends Controller
             // return back()->with('error', $th->getMessage());
             DB::rollBack();
             Log::error($th);
+
             // return back()->with('error', $th->getMessage());
             return response()->json([
                 'status' => 0,
-                'message' => $th->getMessage()
+                'message' => $th->getMessage(),
             ]);
         }
     }

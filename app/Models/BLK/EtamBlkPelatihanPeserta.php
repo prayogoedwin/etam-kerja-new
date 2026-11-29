@@ -35,6 +35,12 @@ class EtamBlkPelatihanPeserta extends Model
 
     public const STATUS_LULUS = 5;
 
+    public const HASIL_WAWANCARA_DIPRIORITASKAN = 'diprioritaskan';
+
+    public const HASIL_WAWANCARA_TIDAK_DIPRIORITASKAN = 'tidak_diprioritaskan';
+
+    public const HASIL_WAWANCARA_CADANGAN = 'cadangan';
+
     public const TTD_MENUNGGU = 0;
 
     public const TTD_DIAJUKAN_UPTD = 1;
@@ -57,6 +63,35 @@ class EtamBlkPelatihanPeserta extends Model
             self::STATUS_CADANGAN => 'Cadangan',
             self::STATUS_LULUS => 'Lulus',
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function hasilWawancaraLabels(): array
+    {
+        return [
+            self::HASIL_WAWANCARA_DIPRIORITASKAN => 'Diprioritaskan',
+            self::HASIL_WAWANCARA_TIDAK_DIPRIORITASKAN => 'Tidak diprioritaskan',
+            self::HASIL_WAWANCARA_CADANGAN => 'Cadangan',
+        ];
+    }
+
+    public static function hasilWawancaraBadge(?string $hasil): string
+    {
+        if ($hasil === null || $hasil === '') {
+            return '<span class="badge bg-secondary">Belum diisi</span>';
+        }
+
+        $label = self::hasilWawancaraLabels()[$hasil] ?? $hasil;
+        $color = match ($hasil) {
+            self::HASIL_WAWANCARA_DIPRIORITASKAN => 'success',
+            self::HASIL_WAWANCARA_TIDAK_DIPRIORITASKAN => 'warning',
+            self::HASIL_WAWANCARA_CADANGAN => 'info',
+            default => 'secondary',
+        };
+
+        return '<span class="badge bg-'.$color.'">'.$label.'</span>';
     }
 
     public static function statusTtdLabels(): array

@@ -42,4 +42,14 @@ class HiPpAjuanHandler implements TteModuleHandler
     {
         //
     }
+
+    public function urlDetail(EtamTte $tte): ?string
+    {
+        $id = (int) $tte->id_refrensi;
+        if ($id < 1 || ! EtamHiPpAjuan::query()->whereKey($id)->exists()) {
+            return null;
+        }
+
+        return route('hi.pp.admbidang.detail', $id);
+    }
 }

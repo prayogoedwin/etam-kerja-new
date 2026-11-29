@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Sample LHA &amp; Suket</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 24px; background: #f5f5f5; color: #111; }
+        h1 { font-size: 20px; margin-bottom: 8px; }
+        p { color: #555; margin-top: 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+        .card h2 { font-size: 15px; margin: 0 0 8px; }
+        iframe { width: 100%; height: 70vh; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+        a.btn { display: inline-block; margin-bottom: 8px; font-size: 13px; }
+        @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <h1>Sample LHA &amp; Suket</h1>
+    <p>Draft HTML + PDF sample yang dikirim ke DS (data contoh). Sama juga muncul di Dashboard setelah login.</p>
+    <div class="grid">
+        <div class="card">
+            <h2>Draft LHA</h2>
+            <a class="btn" href="draft-lha.html" target="_blank">Buka penuh</a>
+            <iframe src="draft-lha.html" title="Draft LHA"></iframe>
+        </div>
+        <div class="card">
+            <h2>Draft Suket</h2>
+            <a class="btn" href="draft-suket.html" target="_blank">Buka penuh</a>
+            <iframe src="draft-suket.html" title="Draft Suket"></iframe>
+        </div>
+        <div class="card">
+            <h2>PDF ke DS — LHA</h2>
+            <a class="btn" href="ds-lha.pdf" target="_blank">Buka PDF</a>
+            <iframe src="ds-lha.pdf" title="PDF LHA DS"></iframe>
+        </div>
+        <div class="card">
+            <h2>PDF ke DS — Suket</h2>
+            <a class="btn" href="ds-suket.pdf" target="_blank">Buka PDF</a>
+            <iframe src="ds-suket.pdf" title="PDF Suket DS"></iframe>
+        </div>
+    </div>
+</body>
+</html>

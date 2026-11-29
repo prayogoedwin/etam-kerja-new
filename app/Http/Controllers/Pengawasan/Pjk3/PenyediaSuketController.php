@@ -7,6 +7,8 @@ use App\Models\Pengawasan\K3\EtamPengawasanK3Jenis;
 use App\Models\Pengawasan\K3\EtamPengawasanK3Kategori;
 use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
 use App\Models\Pengawasan\Pjk3\EtamPjk3SuketKode;
+use App\Models\Pengawasan\Pjk3\EtamPjk3SuketRiwayat;
+use App\Services\Pengawasan\SuketRiwayatService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -162,6 +164,13 @@ class PenyediaSuketController extends Controller
                 'updated_by' => Auth::id(),
             ]);
             $suket->sinkronkanPerangkatDanUji($perangkat);
+            app(SuketRiwayatService::class)->catat(
+                $suket,
+                EtamPjk3SuketRiwayat::AKSI_DIAJUKAN,
+                null,
+                EtamPjk3Suket::STATUS_DIAJUKAN,
+                'Pengajuan Suket Layak K3 dikirim',
+            );
             DB::commit();
 
             return response()->json([

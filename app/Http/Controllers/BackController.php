@@ -12,9 +12,11 @@ use App\Models\HI\PP\EtamHiPpAjuan;
 use App\Models\Kecamatan;
 use App\Models\Lamaran;
 use App\Models\Lowongan;
+use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
 use App\Models\UserBkk;
 use App\Models\UserPencari;
 use App\Models\UserPenyedia;
+use App\Services\Pengawasan\SuketSampleDokumen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -178,6 +180,42 @@ class BackController extends Controller
     public function sample()
     {
         return view('backend.sample.index');
+    }
+
+    public function sampleSuketDraft(string $dok, SuketSampleDokumen $sample)
+    {
+        $kode = $this->sampleSuketKode($dok);
+
+        return response($sample->renderDraftHtml($kode), 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+        ]);
+    }
+
+    public function sampleSuketDsPdf(string $dok, SuketSampleDokumen $sample)
+    {
+        $kode = $this->sampleSuketKode($dok);
+        $pdf = $sample->buatPdfDs($kode);
+        $nama = $kode === EtamPjk3Suket::TTE_DOK_SUKET
+            ? 'sample-ds-suket.pdf'
+            : 'sample-ds-lha.pdf';
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$nama.'"',
+        ]);
+    }
+
+    private function sampleSuketKode(string $dok): string
+    {
+        $dok = strtolower(trim($dok));
+        if (in_array($dok, ['lha', 'lhpp'], true)) {
+            return EtamPjk3Suket::TTE_DOK_LHPP;
+        }
+        if ($dok === 'suket') {
+            return EtamPjk3Suket::TTE_DOK_SUKET;
+        }
+
+        abort(404);
     }
 
     public function settingBanner()

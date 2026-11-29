@@ -2,13 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BLK\EtamBlk;
+use App\Models\BLK\EtamBlkPelatihanPeserta;
+use App\Models\BLK\EtamBlkPelatihanPesertaPerusahaan;
+use App\Models\HI\PP\EtamHiPpAjuan;
+use App\Models\Lowongan;
+use App\Models\Pengawasan\Pjk3\EtamPjk3Ajuan;
+use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
+use App\Models\UserBkk;
 use App\Models\UserPencari;
 use App\Models\UserPenyedia;
-use App\Models\UserBkk;
-use App\Models\Lowongan;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class DashboardEksekutifController extends Controller
 {
@@ -28,6 +35,11 @@ class DashboardEksekutifController extends Controller
             'bkk' => $this->getBkkStats(),
             'sektor' => $this->getTopSektor(),
             'sektor_perusahaan' => $this->getTopSektorPerusahaan(),
+            'blk_pelatihan' => $this->getBlkPelatihanStats(),
+            'blk_peserta' => $this->getBlkPesertaStats(),
+            'pp' => $this->getPpStats(),
+            'pjk3' => $this->getPjk3Stats(),
+            'suket' => $this->getSuketStats(),
             'generated_at' => now()->format('d M Y H:i:s'),
         ];
 
@@ -173,7 +185,7 @@ class DashboardEksekutifController extends Controller
     private function getLowonganStats()
     {
         $today = Carbon::now()->format('Y-m-d');
-        
+
         $baseQuery = Lowongan::whereNull('deleted_at')
             ->where('status_id', 1)
             ->where('tanggal_end', '>=', $today);
@@ -316,5 +328,139 @@ class DashboardEksekutifController extends Controller
             ->orderByDesc('total')
             ->limit(5)
             ->get();
+    }
+
+    /**
+     * Jumlah pelatihan per lembaga BLK.
+     *
+     * @return array{total: int, per_blk: Collection<int, object>}
+     */
+    private function getBlkPelatihanStats(): array
+    {
+        $perBlk = EtamBlk::query()
+            ->whereNull('etam_blk.deleted_at')
+            ->leftJoin('etam_blk_pelatihan', function ($join) {
+                $join->on('etam_blk.id', '=', 'etam_blk_pelatihan.blk_id')
+                    ->whereNull('etam_blk_pelatihan.deleted_at');
+            })
+            ->select(
+                'etam_blk.id',
+                'etam_blk.nama_lembaga as nama',
+                DB::raw('COUNT(etam_blk_pelatihan.id) as total')
+            )
+            ->groupBy('etam_blk.id', 'etam_blk.nama_lembaga')
+            ->orderBy('etam_blk.nama_lembaga')
+            ->get();
+
+        return [
+            'total' => (int) $perBlk->sum('total'),
+            'per_blk' => $perBlk,
+        ];
+    }
+
+    /**
+     * Ringkasan pendaftar pelatihan BLK (pencari + perusahaan).
+     *
+     * @return array{pendaftar: int, diterima: int, lulus: int}
+     */
+    private function getBlkPesertaStats(): array
+    {
+        $hitung = function (string $model) {
+            /** @var class-string<Model> $model */
+            $base = $model::query()->whereNull('deleted_at');
+
+            return [
+                'pendaftar' => (clone $base)->count(),
+                'diterima' => (clone $base)->where('status_pendaftaran', EtamBlkPelatihanPeserta::STATUS_DITERIMA)->count(),
+                'lulus' => (clone $base)->where('status_pendaftaran', EtamBlkPelatihanPeserta::STATUS_LULUS)->count(),
+            ];
+        };
+
+        $pencari = $hitung(EtamBlkPelatihanPeserta::class);
+        $perusahaan = $hitung(EtamBlkPelatihanPesertaPerusahaan::class);
+
+        return [
+            'pendaftar' => $pencari['pendaftar'] + $perusahaan['pendaftar'],
+            'diterima' => $pencari['diterima'] + $perusahaan['diterima'],
+            'lulus' => $pencari['lulus'] + $perusahaan['lulus'],
+        ];
+    }
+
+    /**
+     * Ringkasan pengajuan Peraturan Perusahaan.
+     *
+     * @return array{total: int, proses: int, terbit_sk: int}
+     */
+    private function getPpStats(): array
+    {
+        $base = EtamHiPpAjuan::query()->whereNull('deleted_at');
+        $total = (clone $base)->count();
+        $terbitSk = (clone $base)
+            ->where('verifikasi_admin', 8)
+            ->where('verifikasi_kasi', 8)
+            ->count();
+
+        return [
+            'total' => $total,
+            'proses' => max(0, $total - $terbitSk),
+            'terbit_sk' => $terbitSk,
+        ];
+    }
+
+    /**
+     * Ringkasan PJK3 terverifikasi (ACC) — aktif vs nonaktif menurut masa berlaku.
+     *
+     * @return array{total: int, aktif: int, nonaktif: int}
+     */
+    private function getPjk3Stats(): array
+    {
+        $latestIds = EtamPjk3Ajuan::query()
+            ->whereNull('deleted_at')
+            ->where('status_verifikasi', EtamPjk3Ajuan::STATUS_ACC)
+            ->select(DB::raw('MAX(id) as id'))
+            ->groupBy('penyedia_id')
+            ->pluck('id');
+
+        $ajuan = EtamPjk3Ajuan::query()
+            ->whereIn('id', $latestIds)
+            ->get(['id', 'masa_berlaku', 'status_verifikasi']);
+
+        $aktif = $ajuan->filter(fn (EtamPjk3Ajuan $row) => ! $row->isExpired())->count();
+        $total = $ajuan->count();
+
+        return [
+            'total' => $total,
+            'aktif' => $aktif,
+            'nonaktif' => max(0, $total - $aktif),
+        ];
+    }
+
+    /**
+     * Ringkasan ajuan SUKET K3.
+     *
+     * @return array{total: int, proses: int, layak: int, tidak_layak: int}
+     */
+    private function getSuketStats(): array
+    {
+        $base = EtamPjk3Suket::query()->whereNull('deleted_at');
+        $total = (clone $base)->count();
+        $proses = (clone $base)
+            ->where('status', '<', EtamPjk3Suket::STATUS_TTD_KADIS)
+            ->count();
+        $layak = (clone $base)
+            ->where('status', EtamPjk3Suket::STATUS_TTD_KADIS)
+            ->where('is_layak', 1)
+            ->count();
+        $tidakLayak = (clone $base)
+            ->where('status', EtamPjk3Suket::STATUS_TTD_KADIS)
+            ->where('is_layak', 0)
+            ->count();
+
+        return [
+            'total' => $total,
+            'proses' => $proses,
+            'layak' => $layak,
+            'tidak_layak' => $tidakLayak,
+        ];
     }
 }

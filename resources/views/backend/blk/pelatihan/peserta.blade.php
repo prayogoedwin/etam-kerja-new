@@ -82,12 +82,13 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    @if ($isPencari)
-                                        <div class="col-md-9 text-md-end mt-2 mt-md-0">
+                                    <div class="col-md-9 text-md-end mt-2 mt-md-0">
+                                        <a href="#" id="btn-export-excel" class="btn btn-success btn-sm">Download Excel</a>
+                                        @if ($isPencari)
                                             <button type="button" id="btn-ajukan-terpilih" class="btn btn-primary btn-sm">Ajukan TTD terpilih</button>
                                             <button type="button" id="btn-ajukan-semua" class="btn btn-outline-primary btn-sm">Ajukan semua yang menunggu</button>
-                                        </div>
-                                    @endif
+                                        @endif
+                                    </div>
                                 </div>
                                 <div class="table-responsive">
                                     <table id="simpletable" class="table table-bordered table-striped mb-0">
@@ -104,6 +105,7 @@
                                                 <th>Email</th>
                                                 <th>HP</th>
                                                 <th>Status</th>
+                                                <th>Hasil Wawancara</th>
                                                 @if ($isPencari)
                                                     <th>Status TTD</th>
                                                 @endif
@@ -189,6 +191,11 @@
                 },
                 {
                     data: 'status_label'
+                },
+                {
+                    data: 'hasil_wawancara_label',
+                    orderable: false,
+                    searchable: false
                 });
             if (isPencari) {
                 columns.push({
@@ -222,6 +229,16 @@
 
             $('#filter_status').on('change', function() {
                 table.ajax.reload();
+            });
+
+            $('#btn-export-excel').on('click', function(e) {
+                e.preventDefault();
+                var status = $('#filter_status').val();
+                var url = '{{ route('blk.pelatihan.peserta.export', $pelatihan->id) }}';
+                if (status !== '') {
+                    url += (url.indexOf('?') === -1 ? '?' : '&') + 'filter_status=' + encodeURIComponent(status);
+                }
+                window.location.href = url;
             });
 
             $(document).on('click', '.btn-status-peserta', function() {

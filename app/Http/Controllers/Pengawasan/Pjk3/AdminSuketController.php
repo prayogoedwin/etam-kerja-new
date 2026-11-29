@@ -6,15 +6,24 @@ use App\Http\Controllers\Controller;
 use App\Models\Pengawasan\K3\EtamPengawasanK3Jenis;
 use App\Models\Pengawasan\K3\EtamPengawasanK3Kategori;
 use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
+use App\Models\Pengawasan\Pjk3\EtamPjk3SuketRiwayat;
 use App\Models\Pengawasan\Pjk3\EtamPjk3SuketUji;
+use App\Models\User;
 use App\Services\Pengawasan\SuketDokumenTteService;
+use App\Services\Pengawasan\SuketRiwayatService;
 use App\Services\Tte\Handlers\SuketK3Handler;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
+use ZipArchive;
 
 class AdminSuketController extends Controller
 {
@@ -25,12 +34,7 @@ class AdminSuketController extends Controller
         abort_unless($this->canAccessSuketAdmin(), 403);
 
         if ($request->ajax()) {
-            $query = EtamPjk3Suket::query()
-                ->with(['profilPjk3:id,user_id,name', 'profilPerusahaan:id,user_id,name', 'kategori:id,nama,kode']);
-
-            if ($this->currentRoleName() === 'petugas-bidang') {
-                $query->where('pengawas_id', Auth::id());
-            }
+            $query = $this->pengajuanQuery($request);
 
             return DataTables::of($query->latest())
                 ->addIndexColumn()
@@ -45,7 +49,73 @@ class AdminSuketController extends Controller
                 ->make(true);
         }
 
-        return view('backend.pengawasan.pjk3.suket.admin-pengajuan-index');
+        return view('backend.pengawasan.pjk3.suket.admin-pengajuan-index', [
+            'statusLabels' => EtamPjk3Suket::statusAdminFilterLabels(),
+        ]);
+    }
+
+    public function exportZip(Request $request): BinaryFileResponse|StreamedResponse
+    {
+        abort_unless($this->canAccessSuketAdmin(), 403);
+
+        $mode = (string) $request->input('mode', 'zip');
+        if (! in_array($mode, ['excel', 'zip'], true)) {
+            $mode = 'zip';
+        }
+
+        $rows = $this->pengajuanQuery($request)
+            ->with(['profilPjk3:id,user_id,name', 'profilPerusahaan:id,user_id,name', 'kategori:id,nama,kode'])
+            ->latest('id')
+            ->get();
+
+        $excelContent = $this->buildPengajuanExcelContent($rows);
+
+        if ($mode === 'excel') {
+            $filename = 'suket-k3-'.now()->format('Ymd-His').'.xls';
+
+            return response()->streamDownload(function () use ($excelContent) {
+                echo $excelContent;
+            }, $filename, [
+                'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            ]);
+        }
+
+        abort_unless(class_exists(ZipArchive::class), 500, 'Ekstensi ZipArchive tidak tersedia.');
+
+        $tmp = tempnam(sys_get_temp_dir(), 'suketzip');
+        $zip = new ZipArchive;
+        abort_unless($zip->open($tmp, ZipArchive::OVERWRITE) === true, 500, 'Gagal membuat ZIP.');
+
+        $zip->addFromString('data-suket.xls', $excelContent);
+
+        $disk = Storage::disk('public');
+        foreach ($rows as $row) {
+            $folder = 'files/'.$row->id.'-'.Str::slug((string) ($row->profilPerusahaan->name ?? 'suket'));
+            $links = [];
+            foreach (EtamPjk3Suket::dokumenKeys() as $key => $label) {
+                $item = $row->dokumen[$key] ?? null;
+                if (! is_array($item) || empty($item['value'])) {
+                    continue;
+                }
+                if (($item['tipe'] ?? null) === 'file' && $disk->exists($item['value'])) {
+                    $basename = basename((string) $item['value']);
+                    $zip->addFile($disk->path($item['value']), $folder.'/'.$key.'_'.$basename);
+                } elseif (($item['tipe'] ?? null) === 'link') {
+                    $links[] = $label.': '.$item['value'];
+                }
+            }
+            if ($links !== []) {
+                $zip->addFromString($folder.'/links.txt', implode("\n", $links)."\n");
+            }
+        }
+
+        $zip->close();
+
+        $filename = 'suket-k3-'.now()->format('Ymd-His').'.zip';
+
+        return response()->download($tmp, $filename, [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
     }
 
     public function terbitIndex(Request $request)
@@ -93,7 +163,7 @@ class AdminSuketController extends Controller
 
         $suket = $suket->load([
             'profilPjk3', 'profilPerusahaan', 'kategori', 'ahliK3Kategori', 'jenis',
-            'pengawas', 'kasi', 'perangkat.jenis', 'perangkat.uji',
+            'pengawas', 'kasi', 'perangkat.jenis', 'perangkat.uji', 'riwayat.user',
         ]);
 
         return view('backend.pengawasan.pjk3.suket.admin-show', [
@@ -106,6 +176,9 @@ class AdminSuketController extends Controller
             'canDispo' => $this->canDisposisiSuket() && (int) $suket->status === EtamPjk3Suket::STATUS_DIAJUKAN,
             'canAnalisis' => $this->isPengawasK3() && in_array((int) $suket->status, [EtamPjk3Suket::STATUS_DISPO, EtamPjk3Suket::STATUS_DRAFT], true)
                 && ($this->currentRoleName() !== 'petugas-bidang' || (int) $suket->pengawas_id === (int) Auth::id()),
+            'canAjukanKasi' => $this->canAjukanKeKasi() && (int) $suket->status === EtamPjk3Suket::STATUS_TTD_PENGAWAS,
+            'canAjukanKabid' => $this->canAjukanKeKabid() && (int) $suket->status === EtamPjk3Suket::STATUS_KE_KASI,
+            'canAccKabid' => $this->canAccKabidSuket() && (int) $suket->status === EtamPjk3Suket::STATUS_KE_KABID,
         ]);
     }
 
@@ -136,6 +209,7 @@ class AdminSuketController extends Controller
             422
         );
 
+        $dari = (int) $suket->status;
         $suket->update([
             'pengawas_id' => $request->pengawas_id,
             'kasi_id' => Auth::id(),
@@ -143,6 +217,14 @@ class AdminSuketController extends Controller
             'status' => EtamPjk3Suket::STATUS_DISPO,
             'updated_by' => Auth::id(),
         ]);
+
+        app(SuketRiwayatService::class)->catat(
+            $suket,
+            EtamPjk3SuketRiwayat::AKSI_DISPOSISI,
+            $dari,
+            EtamPjk3Suket::STATUS_DISPO,
+            $request->catatan_disposisi,
+        );
 
         return response()->json(['success' => true, 'message' => 'Disposisi ke pengawas berhasil.']);
     }
@@ -210,6 +292,7 @@ class AdminSuketController extends Controller
         $kategoriAhli = EtamPengawasanK3Kategori::query()->findOrFail((int) $request->ahli_k3_kategori_id);
 
         DB::transaction(function () use ($request, $suket, $nomor, $kategoriAhli, $perangkat) {
+            $dari = (int) $suket->status;
             $suket->update([
                 'tanggal_pemeriksaan' => $request->tanggal_pemeriksaan,
                 'is_layak' => $request->is_layak,
@@ -222,13 +305,94 @@ class AdminSuketController extends Controller
                 'updated_by' => Auth::id(),
             ]);
             $suket->sinkronkanPerangkatDanUji($perangkat);
+            app(SuketRiwayatService::class)->catat(
+                $suket,
+                EtamPjk3SuketRiwayat::AKSI_ANALISIS,
+                $dari,
+                EtamPjk3Suket::STATUS_DRAFT,
+                'LHA diisi dan diajukan ke antrean TTE pengawas',
+            );
         });
 
         app(SuketK3Handler::class)->ajukanPengawas($suket->fresh());
 
         return response()->json([
             'success' => true,
-            'message' => 'Hasil analisis disimpan. LHPP masuk antrean TTE Anda.',
+            'message' => 'Hasil analisis disimpan. LHA dan Suket masuk antrean TTE Anda.',
+        ]);
+    }
+
+    public function ajukanKasi(Request $request, string $id)
+    {
+        abort_unless($this->canAjukanKeKasi(), 403);
+        $suket = $this->findVisible($id);
+        abort_unless((int) $suket->status === EtamPjk3Suket::STATUS_TTD_PENGAWAS, 422);
+
+        $catatan = trim((string) $request->input('catatan', ''));
+        $dari = (int) $suket->status;
+        $suket->update([
+            'status' => EtamPjk3Suket::STATUS_KE_KASI,
+            'updated_by' => Auth::id(),
+        ]);
+        app(SuketRiwayatService::class)->catat(
+            $suket,
+            EtamPjk3SuketRiwayat::AKSI_AJUKAN_KASI,
+            $dari,
+            EtamPjk3Suket::STATUS_KE_KASI,
+            $catatan !== '' ? $catatan : 'Diajukan ke Kepala Seksi',
+        );
+
+        return response()->json(['success' => true, 'message' => 'Berhasil diajukan ke Kasi.']);
+    }
+
+    public function ajukanKabid(Request $request, string $id)
+    {
+        abort_unless($this->canAjukanKeKabid(), 403);
+        $suket = $this->findVisible($id);
+        abort_unless((int) $suket->status === EtamPjk3Suket::STATUS_KE_KASI, 422);
+
+        $catatan = trim((string) $request->input('catatan', ''));
+        $dari = (int) $suket->status;
+        $suket->update([
+            'status' => EtamPjk3Suket::STATUS_KE_KABID,
+            'updated_by' => Auth::id(),
+        ]);
+        app(SuketRiwayatService::class)->catat(
+            $suket,
+            EtamPjk3SuketRiwayat::AKSI_AJUKAN_KABID,
+            $dari,
+            EtamPjk3Suket::STATUS_KE_KABID,
+            $catatan !== '' ? $catatan : 'Diajukan ke Kepala Bidang',
+        );
+
+        return response()->json(['success' => true, 'message' => 'Berhasil diajukan ke Kabid.']);
+    }
+
+    public function accKabid(Request $request, string $id)
+    {
+        abort_unless($this->canAccKabidSuket(), 403);
+        $suket = $this->findVisible($id);
+        abort_unless((int) $suket->status === EtamPjk3Suket::STATUS_KE_KABID, 422);
+
+        $catatan = trim((string) $request->input('catatan', ''));
+        $dari = (int) $suket->status;
+        $suket->update([
+            'status' => EtamPjk3Suket::STATUS_ACC_KABID,
+            'updated_by' => Auth::id(),
+        ]);
+        app(SuketRiwayatService::class)->catat(
+            $suket,
+            EtamPjk3SuketRiwayat::AKSI_ACC_KABID,
+            $dari,
+            EtamPjk3Suket::STATUS_ACC_KABID,
+            $catatan !== '' ? $catatan : 'ACC Kabid — antrean TTE Kepala Dinas dibuat',
+        );
+
+        app(SuketK3Handler::class)->ajukanKadisSetelahAccKabid($suket->fresh());
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ACC Kabid berhasil. LHA dan Suket masuk antrean TTE Kepala Dinas.',
         ]);
     }
 
@@ -242,6 +406,31 @@ class AdminSuketController extends Controller
         return $this->cetakDokumen($id, EtamPjk3Suket::TTE_DOK_SUKET);
     }
 
+    public function previewDraft(string $id, string $dok)
+    {
+        $kodeDokumen = $this->kodeDokumenDariParam($dok);
+        $suket = $this->cetakContext($id);
+
+        return $this->renderCetakHtml($suket, $kodeDokumen, tampilDraft: true);
+    }
+
+    public function previewDs(string $id, string $dok)
+    {
+        abort_unless($this->canAccessSuketAdmin(), 403);
+
+        $kodeDokumen = $this->kodeDokumenDariParam($dok);
+        $suket = $this->cetakContext($id);
+        $pdf = app(SuketDokumenTteService::class)->pdfUntukDs($suket, $kodeDokumen);
+        $nama = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
+            ? 'preview-ds-suket-'.$suket->id.'.pdf'
+            : 'preview-ds-lha-'.$suket->id.'.pdf';
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$nama.'"',
+        ]);
+    }
+
     private function cetakDokumen(string $id, string $kodeDokumen)
     {
         $suket = $this->cetakContext($id);
@@ -252,7 +441,7 @@ class AdminSuketController extends Controller
             if ($path) {
                 $nama = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
                     ? 'suket-k3-'.$suket->id.'.pdf'
-                    : 'lhpp-k3-'.$suket->id.'.pdf';
+                    : 'lha-k3-'.$suket->id.'.pdf';
 
                 return response(Storage::disk('local')->get($path), 200, [
                     'Content-Type' => 'application/pdf',
@@ -261,16 +450,47 @@ class AdminSuketController extends Controller
             }
         }
 
+        return $this->renderCetakHtml(
+            $suket,
+            $kodeDokumen,
+            tampilDraft: ! $admin && $suket->isDraft(),
+        );
+    }
+
+    private function kodeDokumenDariParam(string $dok): string
+    {
+        $dok = strtolower(trim($dok));
+        if (in_array($dok, ['lha', 'lhpp'], true)) {
+            return EtamPjk3Suket::TTE_DOK_LHPP;
+        }
+        if ($dok === 'suket') {
+            return EtamPjk3Suket::TTE_DOK_SUKET;
+        }
+
+        abort(404);
+    }
+
+    private function renderCetakHtml(EtamPjk3Suket $suket, string $kodeDokumen, bool $tampilDraft)
+    {
         $view = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
             ? 'backend.pengawasan.pjk3.suket.cetak-suket'
             : 'backend.pengawasan.pjk3.suket.cetak-lhpp';
 
+        $suket->loadMissing(['pengawas.admin']);
+        $kadisId = User::idKepalaDinas();
+        $kadis = $kadisId
+            ? User::query()->with('admin')->find($kadisId)
+            : null;
+
         return view($view, [
             'suket' => $suket,
             'untukDs' => false,
-            'tampilDraft' => ! $admin && $suket->isDraft(),
+            'tampilDraft' => $tampilDraft,
             'logoBsre' => asset('assets/etam_be/images/logo/logo_bsre.png'),
+            'logoKaltim' => asset('assets/etam_fe/images/logo/logo_kaltim.png'),
             'bsreTeks' => SuketDokumenTteService::BSRE_TEKS,
+            'kadis' => $kadis,
+            'slotTte' => 'pengawas',
         ]);
     }
 
@@ -466,6 +686,82 @@ class AdminSuketController extends Controller
         }
 
         return $query->findOrFail($id);
+    }
+
+    private function pengajuanQuery(Request $request): Builder
+    {
+        $query = EtamPjk3Suket::query()
+            ->with(['profilPjk3:id,user_id,name', 'profilPerusahaan:id,user_id,name', 'kategori:id,nama,kode']);
+
+        if ($this->currentRoleName() === 'petugas-bidang') {
+            $query->where('pengawas_id', Auth::id());
+        }
+
+        $this->applyPengajuanFilters($query, $request);
+
+        return $query;
+    }
+
+    private function applyPengajuanFilters(Builder $query, Request $request): void
+    {
+        if ($request->filled('filter_status') && $request->input('filter_status') !== '') {
+            $status = (int) $request->input('filter_status');
+            if (array_key_exists($status, EtamPjk3Suket::statusAdminFilterLabels())) {
+                $query->where('status', $status);
+            }
+        }
+
+        if ($request->filled('tanggal_start')) {
+            $query->whereDate('created_at', '>=', $request->input('tanggal_start'));
+        }
+
+        if ($request->filled('tanggal_end')) {
+            $query->whereDate('created_at', '<=', $request->input('tanggal_end'));
+        }
+    }
+
+    /**
+     * @param  Collection<int, EtamPjk3Suket>  $rows
+     */
+    private function buildPengajuanExcelContent($rows): string
+    {
+        $statusLabels = EtamPjk3Suket::statusAdminFilterLabels();
+        $hasilLabels = [1 => 'Layak', 0 => 'Tidak layak'];
+        $csv = fopen('php://temp', 'r+');
+        fwrite($csv, "\xEF\xBB\xBF");
+        fputcsv($csv, [
+            'No',
+            'ID',
+            'Tanggal Ajuan',
+            'PJK3',
+            'Perusahaan Diuji',
+            'Kategori',
+            'Status',
+            'Hasil',
+            'Nomor Suket',
+            'Tanggal Pemeriksaan',
+        ], ';');
+
+        foreach ($rows as $index => $row) {
+            fputcsv($csv, [
+                $index + 1,
+                $row->id,
+                optional($row->created_at)->format('d-m-Y H:i') ?? '',
+                $row->profilPjk3->name ?? '',
+                $row->profilPerusahaan->name ?? '',
+                $row->kategori->nama ?? '',
+                $statusLabels[(int) $row->status] ?? ((string) $row->status),
+                $row->is_layak === null ? '-' : ($hasilLabels[(int) $row->is_layak] ?? '-'),
+                $row->nomor_suket ?? '',
+                optional($row->tanggal_pemeriksaan)->format('d-m-Y') ?? '',
+            ], ';');
+        }
+
+        rewind($csv);
+        $content = stream_get_contents($csv) ?: '';
+        fclose($csv);
+
+        return $content;
     }
 
     private function statusTimeline(EtamPjk3Suket $row, bool $admin): string

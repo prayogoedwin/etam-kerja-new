@@ -1,0 +1,248 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BLK\EtamBlk;
+use App\Models\BLK\EtamBlkForm;
+use App\Models\BLK\EtamBlkFormPertanyaan;
+use App\Models\BLK\EtamBlkPelatihan;
+use App\Models\BLK\EtamBlkPelatihanJawaban;
+use App\Models\BLK\EtamBlkPelatihanPeserta;
+use App\Models\User;
+use App\Models\UserPencari;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class BlkPesertaExcelDanHasilWawancaraTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        foreach (['super-admin', 'admin-balai', 'pencari-kerja'] as $name) {
+            Role::firstOrCreate([
+                'name' => $name,
+                'guard_name' => 'web',
+            ]);
+        }
+    }
+
+    public function test_download_excel_menghormati_filter_status(): void
+    {
+        [$admin, $pelatihan, $lulus, $menunggu] = $this->siapkanPesertaDenganStatus();
+
+        $semua = $this->actingAs($admin)
+            ->get(route('blk.pelatihan.peserta.export', $pelatihan->id))
+            ->assertOk();
+        $semua->assertHeader('content-type', 'application/vnd.ms-excel; charset=UTF-8');
+        $isiSemua = $semua->streamedContent();
+        $this->assertStringContainsString($lulus->name, $isiSemua);
+        $this->assertStringContainsString($menunggu->name, $isiSemua);
+        $this->assertStringContainsString('Hasil Wawancara', $isiSemua);
+
+        $filterLulus = $this->actingAs($admin)
+            ->get(route('blk.pelatihan.peserta.export', [
+                'id' => $pelatihan->id,
+                'filter_status' => EtamBlkPelatihanPeserta::STATUS_LULUS,
+            ]))
+            ->assertOk();
+        $isiLulus = $filterLulus->streamedContent();
+        $this->assertStringContainsString($lulus->name, $isiLulus);
+        $this->assertStringNotContainsString($menunggu->name, $isiLulus);
+    }
+
+    public function test_hasil_wawancara_tampil_di_tabel_dan_form(): void
+    {
+        [$admin, $pelatihan, $peserta] = $this->siapkanWawancara();
+
+        $this->actingAs($admin)
+            ->get(route('blk.pelatihan.peserta.wawancara', [$pelatihan->id, $peserta->id]))
+            ->assertOk()
+            ->assertSee('Hasil wawancara')
+            ->assertSee('Diprioritaskan')
+            ->assertSee('Tidak diprioritaskan')
+            ->assertSee('Cadangan');
+
+        $jawaban = EtamBlkPelatihanJawaban::where('jenis', 'wawancara')
+            ->where('blk_peserta_id', $peserta->id)
+            ->first();
+        $this->assertNotNull($jawaban);
+
+        $this->actingAs($admin)->post(
+            route('blk.pelatihan.peserta.wawancara.store', [$pelatihan->id, $peserta->id]),
+            [
+                'submit' => 1,
+                'jawaban' => [$jawaban->id => 'Jawaban uji'],
+            ]
+        )->assertSessionHasErrors('hasil_wawancara');
+
+        $this->actingAs($admin)->post(
+            route('blk.pelatihan.peserta.wawancara.store', [$pelatihan->id, $peserta->id]),
+            [
+                'submit' => 1,
+                'hasil_wawancara' => EtamBlkPelatihanPeserta::HASIL_WAWANCARA_CADANGAN,
+                'jawaban' => [$jawaban->id => 'Jawaban uji'],
+            ]
+        )->assertRedirect(route('blk.pelatihan.peserta.wawancara', [$pelatihan->id, $peserta->id]));
+
+        $this->assertSame(
+            EtamBlkPelatihanPeserta::HASIL_WAWANCARA_CADANGAN,
+            $peserta->fresh()->hasil_wawancara
+        );
+
+        $listing = $this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('blk.pelatihan.peserta', [
+                'id' => $pelatihan->id,
+                'filter_status' => '',
+            ]))
+            ->assertOk();
+
+        $row = collect($listing->json('data'))->firstWhere('id', $peserta->id);
+        $this->assertNotNull($row);
+        $this->assertStringContainsString('Cadangan', $row['hasil_wawancara_label'] ?? '');
+    }
+
+    /**
+     * @return array{0: User, 1: EtamBlkPelatihan, 2: EtamBlkPelatihanPeserta, 3: EtamBlkPelatihanPeserta}
+     */
+    private function siapkanPesertaDenganStatus(): array
+    {
+        $blk = EtamBlk::create([
+            'nama_lembaga' => 'BLK Export',
+            'tipe_lembaga' => 1,
+            'provinsi_id' => 64,
+            'kode_struktur' => '34',
+        ]);
+        $pelatihan = EtamBlkPelatihan::create([
+            'pelatihan_untuk' => EtamBlkPelatihan::UNTUK_PENCARI,
+            'blk_id' => $blk->id,
+            'nama_pelatihan' => 'Pelatihan Export Excel',
+            'sumber_pembiayaan' => 0,
+            'tanggal_pendaftaran' => now()->subDay()->toDateString(),
+            'tanggal_pendaftaran_selesai' => now()->addDays(7)->toDateString(),
+            'tanggal_pelaksanaan' => now()->addDays(10)->toDateString(),
+            'tanggal_pelaksanaan_selesai' => now()->addDays(20)->toDateString(),
+            'tipe_pelatihan' => 0,
+            'status' => EtamBlkPelatihan::STATUS_AKTIF,
+            'slug' => 'pelatihan-export-'.uniqid(),
+        ]);
+        $admin = $this->makeUser('admin-balai', [
+            'kode_struktur' => '34',
+            'lokasi_kerja' => '64',
+        ]);
+
+        $lulus = EtamBlkPelatihanPeserta::create([
+            'blk_pelatihan_id' => $pelatihan->id,
+            'name' => 'Peserta Lulus Export',
+            'ktp' => '6401010101010001',
+            'email' => 'lulus@example.test',
+            'hp' => '081111111111',
+            'status_pendaftaran' => EtamBlkPelatihanPeserta::STATUS_LULUS,
+            'hasil_wawancara' => EtamBlkPelatihanPeserta::HASIL_WAWANCARA_DIPRIORITASKAN,
+            'created_by' => $admin->id,
+        ]);
+        $menunggu = EtamBlkPelatihanPeserta::create([
+            'blk_pelatihan_id' => $pelatihan->id,
+            'name' => 'Peserta Menunggu Export',
+            'ktp' => '6401010101010002',
+            'email' => 'menunggu@example.test',
+            'hp' => '082222222222',
+            'status_pendaftaran' => EtamBlkPelatihanPeserta::STATUS_MENUNGGU,
+            'created_by' => $admin->id,
+        ]);
+
+        return [$admin, $pelatihan, $lulus, $menunggu];
+    }
+
+    /**
+     * @return array{0: User, 1: EtamBlkPelatihan, 2: EtamBlkPelatihanPeserta}
+     */
+    private function siapkanWawancara(): array
+    {
+        $blk = EtamBlk::create([
+            'nama_lembaga' => 'BLK Hasil Wawancara',
+            'tipe_lembaga' => 1,
+            'provinsi_id' => 64,
+            'kode_struktur' => '34',
+        ]);
+        $form = EtamBlkForm::create([
+            'blk_id' => $blk->id,
+            'jenis' => EtamBlkForm::JENIS_WAWANCARA,
+            'nama' => 'Form Wawancara Hasil',
+        ]);
+        EtamBlkFormPertanyaan::create([
+            'form_id' => $form->id,
+            'urutan' => 1,
+            'jenis_pertanyaan' => 1,
+            'pertanyaan' => 'Apa motivasi Anda?',
+            'wajib' => 1,
+        ]);
+        $pelatihan = EtamBlkPelatihan::create([
+            'pelatihan_untuk' => EtamBlkPelatihan::UNTUK_PENCARI,
+            'blk_id' => $blk->id,
+            'nama_pelatihan' => 'Pelatihan Hasil Wawancara',
+            'sumber_pembiayaan' => 0,
+            'tanggal_pendaftaran' => now()->subDay()->toDateString(),
+            'tanggal_pendaftaran_selesai' => now()->addDays(7)->toDateString(),
+            'tanggal_pelaksanaan' => now()->addDays(10)->toDateString(),
+            'tanggal_pelaksanaan_selesai' => now()->addDays(20)->toDateString(),
+            'tipe_pelatihan' => 0,
+            'status' => EtamBlkPelatihan::STATUS_AKTIF,
+            'slug' => 'pelatihan-hasil-wawancara-'.uniqid(),
+            'wawancara_form_id' => $form->id,
+        ]);
+        $admin = $this->makeUser('admin-balai', [
+            'kode_struktur' => '34',
+            'lokasi_kerja' => '64',
+        ]);
+        $pencariUser = $this->makeUser('pencari-kerja');
+        $pencari = UserPencari::create([
+            'user_id' => $pencariUser->id,
+            'ktp' => '6401010101010888',
+            'name' => 'Peserta Hasil Wawancara',
+            'tempat_lahir' => 'Samarinda',
+            'tanggal_lahir' => '2000-01-01',
+            'gender' => 'L',
+            'id_provinsi' => 64,
+            'id_kota' => 6472,
+            'id_kecamatan' => 6472010,
+            'alamat' => 'Jl. Tes',
+            'kodepos' => '75111',
+            'id_pendidikan' => 3,
+            'id_jurusan' => 1,
+            'tahun_lulus' => 2018,
+            'id_status_perkawinan' => '1',
+            'id_agama' => 1,
+            'status_id' => 1,
+            'is_alumni_bkk' => 0,
+            'posted_by' => $pencariUser->id,
+            'is_diterima' => 0,
+            'ex_tambang' => 'N',
+        ]);
+        $peserta = EtamBlkPelatihanPeserta::create([
+            'blk_pelatihan_id' => $pelatihan->id,
+            'pencari_id' => $pencari->id,
+            'status_pendaftaran' => EtamBlkPelatihanPeserta::STATUS_SELEKSI,
+            'name' => $pencari->name,
+            'ktp' => $pencari->ktp,
+            'created_by' => $pencariUser->id,
+        ]);
+
+        return [$admin, $pelatihan, $peserta];
+    }
+
+    private function makeUser(string $role, array $overrides = []): User
+    {
+        $user = User::factory()->create(array_merge([
+            'whatsapp' => '08'.fake()->unique()->numerify('##########'),
+            'is_finished' => 1,
+        ], $overrides));
+        $user->assignRole($role);
+
+        return $user;
+    }
+}

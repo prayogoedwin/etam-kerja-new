@@ -243,6 +243,42 @@
             border-color: rgba(236, 72, 153, 0.3);
         }
 
+        .card-blk {
+            background: linear-gradient(135deg, rgba(45, 212, 191, 0.15), rgba(13, 148, 136, 0.05));
+            border-color: rgba(45, 212, 191, 0.3);
+        }
+
+        .card-blk .big-number {
+            color: #2dd4bf;
+        }
+
+        .card-pp {
+            background: linear-gradient(135deg, rgba(129, 140, 248, 0.15), rgba(99, 102, 241, 0.05));
+            border-color: rgba(129, 140, 248, 0.3);
+        }
+
+        .card-pp .big-number {
+            color: #a5b4fc;
+        }
+
+        .card-pjk3 {
+            background: linear-gradient(135deg, rgba(244, 114, 182, 0.15), rgba(219, 39, 119, 0.05));
+            border-color: rgba(244, 114, 182, 0.3);
+        }
+
+        .card-pjk3 .big-number {
+            color: #f9a8d4;
+        }
+
+        .card-suket {
+            background: linear-gradient(135deg, rgba(74, 222, 128, 0.15), rgba(22, 163, 74, 0.05));
+            border-color: rgba(74, 222, 128, 0.3);
+        }
+
+        .card-suket .big-number {
+            color: #86efac;
+        }
+
         /* Gender Split */
         .gender-split {
             display: flex;
@@ -660,6 +696,52 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="card card-blk">
+                    <div class="card-header">
+                        <div class="card-title">🏫 Pelatihan BLK</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="big-number">{{ number_format($blk_pelatihan['total']) }}</div>
+                        <div class="subtitle">Total pelatihan semua BLK</div>
+
+                        <div class="section-title">Per lembaga BLK</div>
+                        <div class="kota-list">
+                            @forelse($blk_pelatihan['per_blk'] as $index => $blk)
+                            <div class="kota-item">
+                                <span class="kota-rank">#{{ $index + 1 }}</span>
+                                <span class="kota-name">{{ $blk->nama }}</span>
+                                <span class="kota-count">{{ number_format($blk->total) }}</span>
+                            </div>
+                            @empty
+                            <div class="kota-item">
+                                <span class="kota-name">Tidak ada data</span>
+                            </div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-blk">
+                    <div class="card-header">
+                        <div class="card-title">👥 Peserta Pelatihan BLK</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="big-number">{{ number_format($blk_peserta['pendaftar']) }}</div>
+                        <div class="subtitle">Total pendaftar semua pelatihan</div>
+
+                        <div class="stat-row compact">
+                            <div class="stat-box">
+                                <div class="stat-value">{{ number_format($blk_peserta['diterima']) }}</div>
+                                <div class="stat-label">Diterima</div>
+                            </div>
+                            <div class="stat-box highlight">
+                                <div class="stat-value">{{ number_format($blk_peserta['lulus']) }}</div>
+                                <div class="stat-label">Lulus / Selesai</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Column 2: Perusahaan -->
@@ -708,6 +790,27 @@
                             </li>
                             @endforelse
                         </ul>
+                    </div>
+                </div>
+
+                <div class="card card-pp">
+                    <div class="card-header">
+                        <div class="card-title">📄 Pengajuan PP</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="big-number">{{ number_format($pp['total']) }}</div>
+                        <div class="subtitle">Total pengajuan Peraturan Perusahaan</div>
+
+                        <div class="stat-row compact">
+                            <div class="stat-box highlight">
+                                <div class="stat-value">{{ number_format($pp['proses']) }}</div>
+                                <div class="stat-label">Proses</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">{{ number_format($pp['terbit_sk']) }}</div>
+                                <div class="stat-label">Terbit SK</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -780,6 +883,27 @@
                                 <span class="kota-name">Tidak ada data</span>
                             </div>
                             @endforelse
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-pjk3">
+                    <div class="card-header">
+                        <div class="card-title">🛡️ PJK3</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="big-number">{{ number_format($pjk3['total']) }}</div>
+                        <div class="subtitle">Total PJK3 terverifikasi</div>
+
+                        <div class="stat-row compact">
+                            <div class="stat-box">
+                                <div class="stat-value">{{ number_format($pjk3['aktif']) }}</div>
+                                <div class="stat-label">Aktif</div>
+                            </div>
+                            <div class="stat-box highlight">
+                                <div class="stat-value">{{ number_format($pjk3['nonaktif']) }}</div>
+                                <div class="stat-label">Nonaktif</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -859,6 +983,33 @@
                             </li>
                             @endforelse
                         </ul>
+                    </div>
+                </div>
+
+                <div class="card card-suket">
+                    <div class="card-header">
+                        <div class="card-title">📑 Ajuan SUKET</div>
+                    </div>
+                    <div class="card-body">
+                        <div class="big-number">{{ number_format($suket['total']) }}</div>
+                        <div class="subtitle">Total ajuan SUKET K3</div>
+
+                        <div class="stat-row compact">
+                            <div class="stat-box highlight">
+                                <div class="stat-value">{{ number_format($suket['proses']) }}</div>
+                                <div class="stat-label">Menunggu / Proses</div>
+                            </div>
+                        </div>
+                        <div class="stat-row compact">
+                            <div class="stat-box">
+                                <div class="stat-value">{{ number_format($suket['layak']) }}</div>
+                                <div class="stat-label">Terbit Layak</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-value">{{ number_format($suket['tidak_layak']) }}</div>
+                                <div class="stat-label">Terbit Tidak Layak</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

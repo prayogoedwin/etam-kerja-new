@@ -136,6 +136,40 @@
                                     </div>
                                 @endforeach
 
+                                @if ($jenis === 'wawancara')
+                                    @php
+                                        $hasilOptions = \App\Models\BLK\EtamBlkPelatihanPeserta::hasilWawancaraLabels();
+                                        $hasilSelected = old(
+                                            'hasil_wawancara',
+                                            $peserta->hasil_wawancara ?? ''
+                                        );
+                                    @endphp
+                                    <div class="card mb-3">
+                                        <div class="card-body">
+                                            <label class="form-label fw-bold">
+                                                Hasil wawancara
+                                                @if (! $readonly)
+                                                    <span class="text-danger">*</span>
+                                                @endif
+                                            </label>
+                                            @foreach ($hasilOptions as $value => $label)
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="radio"
+                                                        name="hasil_wawancara" id="hasil_wawancara_{{ $value }}"
+                                                        value="{{ $value }}"
+                                                        @checked((string) $hasilSelected === (string) $value)
+                                                        @disabled($readonly)>
+                                                    <label class="form-check-label"
+                                                        for="hasil_wawancara_{{ $value }}">{{ $label }}</label>
+                                                </div>
+                                            @endforeach
+                                            @if ($readonly && ! $hasilSelected)
+                                                <p class="text-muted mb-0">Belum diisi</p>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
+
                                 <div class="mb-4">
                                     @if (! $readonly && $action)
                                         <button type="submit" name="submit" value="0" class="btn btn-outline-primary">Simpan

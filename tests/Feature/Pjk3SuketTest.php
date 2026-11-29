@@ -10,6 +10,7 @@ use App\Models\Pengawasan\Pjk3\EtamPjk3Ajuan;
 use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
 use App\Models\Pengawasan\Pjk3\EtamPjk3SuketKode;
 use App\Models\Pengawasan\Pjk3\EtamPjk3SuketPerangkat;
+use App\Models\Pengawasan\Pjk3\EtamPjk3SuketRiwayat;
 use App\Models\Pengawasan\Pjk3\EtamPjk3SuketUji;
 use App\Models\User;
 use App\Models\UserPenyedia;
@@ -136,9 +137,11 @@ class Pjk3SuketTest extends TestCase
             ->assertSee('Disposisi Kasi')
             ->assertSee('Pemeriksaan')
             ->assertSee('TTD Pengawas')
+            ->assertSee('Ajuan ke Kasi')
+            ->assertSee('ACC Kabid')
             ->assertSee('TTD Kadis')
             ->assertSee('Diteruskan ke pengawas')
-            ->assertSee('LHPP ditandatangani pengawas');
+            ->assertSee('ditandatangani pengawas');
 
         $this->actingAs($kasi)
             ->get(route('pengawasan.suket.admin.pengajuan'), ['X-Requested-With' => 'XMLHttpRequest'])
@@ -186,13 +189,13 @@ class Pjk3SuketTest extends TestCase
             ->get(route('pengawasan.suket.penyedia.cetak-lhpp', $suket->id))
             ->assertOk()
             ->assertSee('DRAFT')
-            ->assertSee('Laporan Hasil Pemeriksaan')
-            ->assertSee('LAYAK')
+            ->assertSee('LAPORAN HASIL ANALISA')
             ->assertSee('Nama pengurus')
             ->assertSee('Budi Santoso')
             ->assertSee('LHPP-PJK3-001')
             ->assertSee('MCFA')
             ->assertSee('Fungsi alarm')
+            ->assertSee('Kesimpulan dan Saran')
             ->assertDontSee('Logo BSrE');
 
         $htmlDs = view('backend.pengawasan.pjk3.suket.cetak-lhpp', [
@@ -206,6 +209,7 @@ class Pjk3SuketTest extends TestCase
         $this->assertStringNotContainsString('QR verifikasi TTE', $htmlDs);
         $this->assertStringContainsString('Balai Sertifikasi Elektronik (BSrE)', $htmlDs);
         $this->assertStringContainsString('size: A4', $htmlDs);
+        $this->assertStringContainsString('LAPORAN HASIL ANALISA', $htmlDs);
 
         $htmlSuketDs = view('backend.pengawasan.pjk3.suket.cetak-suket', [
             'suket' => $suket->fresh()->load(['profilPjk3', 'profilPerusahaan', 'kategori', 'jenis', 'pengawas', 'perangkat.jenis']),
@@ -213,14 +217,17 @@ class Pjk3SuketTest extends TestCase
             'tampilDraft' => false,
             'logoBsre' => 'data:image/png;base64,xx',
             'bsreTeks' => SuketDokumenTteService::BSRE_TEKS,
+            'slotTte' => 'pengawas',
         ])->render();
         $this->assertStringNotContainsString('DRAFT', $htmlSuketDs);
         $this->assertStringNotContainsString('QR verifikasi TTE', $htmlSuketDs);
         $this->assertStringContainsString('Balai Sertifikasi Elektronik (BSrE)', $htmlSuketDs);
+        $this->assertStringContainsString('SURAT KETERANGAN', $htmlSuketDs);
+        $this->assertStringContainsString('Menyetujui', $htmlSuketDs);
         $this->assertStringContainsString('LHPP-PJK3-001', $htmlSuketDs);
         $this->assertStringContainsString('Pengawas Ketenagakerjaan', $htmlSuketDs);
         $this->assertStringContainsString($pengawas->name, $htmlSuketDs);
-        $this->assertStringNotContainsString('Pengawas:', $htmlSuketDs);
+        $this->assertStringContainsString('laporan hasil analisa', $htmlSuketDs);
 
         $this->assertDatabaseHas('etam_tte', [
             'nama_modul' => 'suket_k3',
@@ -229,13 +236,46 @@ class Pjk3SuketTest extends TestCase
             'user_id_tujuan' => $pengawas->id,
             'status' => EtamTte::STATUS_MENUNGGU,
         ]);
-        $this->assertDatabaseMissing('etam_tte', [
+        $this->assertDatabaseHas('etam_tte', [
             'nama_modul' => 'suket_k3',
             'id_refrensi' => $suket->id,
             'kode_dokumen' => EtamPjk3Suket::TTE_DOK_SUKET,
             'user_id_tujuan' => $pengawas->id,
             'status' => EtamTte::STATUS_MENUNGGU,
         ]);
+
+        $adminLihat = $this->makeUser('super-admin');
+        $this->actingAs($adminLihat)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('Draft LHA')
+            ->assertSee('Draft Suket')
+            ->assertSee('Preview DS LHA')
+            ->assertSee('Preview DS Suket');
+
+        $this->actingAs($adminLihat)
+            ->get(route('pengawasan.suket.admin.preview-draft', [$suket->id, 'lha']))
+            ->assertOk()
+            ->assertSee('DRAFT')
+            ->assertSee('LAPORAN HASIL ANALISA');
+
+        $this->actingAs($adminLihat)
+            ->get(route('pengawasan.suket.admin.preview-draft', [$suket->id, 'suket']))
+            ->assertOk()
+            ->assertSee('DRAFT')
+            ->assertSee('SURAT KETERANGAN');
+
+        $previewDsLha = $this->actingAs($adminLihat)
+            ->get(route('pengawasan.suket.admin.preview-ds', [$suket->id, 'lha']))
+            ->assertOk();
+        $previewDsLha->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $previewDsLha->getContent());
+
+        $previewDsSuket = $this->actingAs($adminLihat)
+            ->get(route('pengawasan.suket.admin.preview-ds', [$suket->id, 'suket']))
+            ->assertOk();
+        $previewDsSuket->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $previewDsSuket->getContent());
 
         $this->actingAs($pengawas)
             ->get(route('tte.menunggu'))
@@ -246,15 +286,15 @@ class Pjk3SuketTest extends TestCase
             ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
             ->get(route('tte.menunggu'))
             ->json('data'))->pluck('judul');
-        $this->assertTrue($judulPengawas->contains(fn ($judul) => str_contains((string) $judul, 'LHPP K3')));
-        $this->assertFalse($judulPengawas->contains(fn ($judul) => str_contains((string) $judul, 'Suket Layak K3')));
+        $this->assertTrue($judulPengawas->contains(fn ($judul) => str_contains((string) $judul, 'LHA K3')));
+        $this->assertTrue($judulPengawas->contains(fn ($judul) => str_contains((string) $judul, 'Suket Layak K3')));
 
         $adminProv = $this->makeUser('admin-provinsi', ['kode_struktur' => '21']);
         $judulAdmin = collect($this->actingAs($adminProv)
             ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
             ->get(route('tte.menunggu'))
             ->json('data'))->pluck('judul');
-        $this->assertFalse($judulAdmin->contains(fn ($judul) => str_contains((string) $judul, 'LHPP K3')));
+        $this->assertFalse($judulAdmin->contains(fn ($judul) => str_contains((string) $judul, 'LHA K3')));
 
         $idsPengawas = EtamTte::query()
             ->where('nama_modul', 'suket_k3')
@@ -263,15 +303,25 @@ class Pjk3SuketTest extends TestCase
             ->where('status', EtamTte::STATUS_MENUNGGU)
             ->pluck('id')
             ->all();
-        $this->assertCount(1, $idsPengawas);
+        $this->assertCount(2, $idsPengawas);
 
         $this->actingAs($pengawas)
             ->post(route('tte.tandatangani'), ['tte_ids' => $idsPengawas, 'passphrase' => 'rahasia-tte'])
             ->assertOk()
-            ->assertJsonPath('berhasil', 1);
+            ->assertJsonPath('berhasil', 2);
 
         $suket->refresh();
         $this->assertSame(EtamPjk3Suket::STATUS_TTD_PENGAWAS, (int) $suket->status);
+        $this->assertDatabaseHas('etam_pjk3_suket_riwayat', [
+            'suket_id' => $suket->id,
+            'aksi' => EtamPjk3SuketRiwayat::AKSI_TTE_PENGAWAS,
+        ]);
+        $this->assertDatabaseMissing('etam_tte', [
+            'nama_modul' => 'suket_k3',
+            'id_refrensi' => $suket->id,
+            'id_struktur' => EtamStruktur::KODE_DINAS,
+            'status' => EtamTte::STATUS_MENUNGGU,
+        ]);
 
         $this->actingAs($uji)
             ->get(route('pengawasan.suket.penyedia.cetak-lhpp', $suket->id))
@@ -283,7 +333,37 @@ class Pjk3SuketTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
 
+        $adminBidang = $this->makeUser('admin-bidang', ['kode_struktur' => '2']);
+        $this->actingAs($adminBidang)
+            ->postJson(route('pengawasan.suket.admin.ajukan-kasi', $suket->id), ['catatan' => 'Mohon review Kasi'])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+        $suket->refresh();
+        $this->assertSame(EtamPjk3Suket::STATUS_KE_KASI, (int) $suket->status);
+
+        $this->actingAs($kasi)
+            ->postJson(route('pengawasan.suket.admin.ajukan-kabid', $suket->id), ['catatan' => 'Mohon ACC Kabid'])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+        $suket->refresh();
+        $this->assertSame(EtamPjk3Suket::STATUS_KE_KABID, (int) $suket->status);
+
+        $kabid = $this->makeUser('kepala-bidang', ['kode_struktur' => '2']);
+        $this->actingAs($kabid)
+            ->postJson(route('pengawasan.suket.admin.acc-kabid', $suket->id), ['catatan' => 'ACC'])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+        $suket->refresh();
+        $this->assertSame(EtamPjk3Suket::STATUS_ACC_KABID, (int) $suket->status);
+
         $kadis = $this->makeUser('eksekutif-provinsi');
+        $this->assertDatabaseHas('etam_tte', [
+            'nama_modul' => 'suket_k3',
+            'id_refrensi' => $suket->id,
+            'kode_dokumen' => EtamPjk3Suket::TTE_DOK_LHPP,
+            'id_struktur' => EtamStruktur::KODE_DINAS,
+            'status' => EtamTte::STATUS_MENUNGGU,
+        ]);
         $this->assertDatabaseHas('etam_tte', [
             'nama_modul' => 'suket_k3',
             'id_refrensi' => $suket->id,
@@ -292,29 +372,34 @@ class Pjk3SuketTest extends TestCase
             'status' => EtamTte::STATUS_MENUNGGU,
         ]);
 
-        $tteKadis = EtamTte::query()
+        $idsKadis = EtamTte::query()
             ->where('nama_modul', 'suket_k3')
             ->where('id_refrensi', $suket->id)
             ->where('id_struktur', EtamStruktur::KODE_DINAS)
             ->where('status', EtamTte::STATUS_MENUNGGU)
-            ->first();
-        $this->assertNotNull($tteKadis);
+            ->pluck('id')
+            ->all();
+        $this->assertCount(2, $idsKadis);
 
         $judulKadis = collect($this->actingAs($kadis)
             ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
             ->get(route('tte.menunggu'))
             ->json('data'))->pluck('judul');
         $this->assertTrue($judulKadis->contains(fn ($judul) => str_contains((string) $judul, 'Suket Layak K3')));
-        $this->assertFalse($judulKadis->contains(fn ($judul) => str_contains((string) $judul, 'LHPP K3')));
+        $this->assertTrue($judulKadis->contains(fn ($judul) => str_contains((string) $judul, 'LHA K3')));
 
         $this->actingAs($kadis)
-            ->post(route('tte.tandatangani'), ['tte_ids' => [$tteKadis->id], 'passphrase' => 'rahasia-tte'])
+            ->post(route('tte.tandatangani'), ['tte_ids' => $idsKadis, 'passphrase' => 'rahasia-tte'])
             ->assertOk()
-            ->assertJsonPath('berhasil', 1);
+            ->assertJsonPath('berhasil', 2);
 
         $suket->refresh();
         $this->assertSame(EtamPjk3Suket::STATUS_TTD_KADIS, (int) $suket->status);
         $this->assertSame('Selesai', $suket->statusLabel());
+        $this->assertDatabaseHas('etam_pjk3_suket_riwayat', [
+            'suket_id' => $suket->id,
+            'aksi' => EtamPjk3SuketRiwayat::AKSI_TTE_KADIS,
+        ]);
 
         $this->actingAs($uji)
             ->get(route('pengawasan.suket.penyedia.cetak-suket', $suket->id))
@@ -409,7 +494,8 @@ class Pjk3SuketTest extends TestCase
             ->get(route('pengawasan.suket.penyedia.cetak-suket', $suket->id))
             ->assertOk()
             ->assertSee('DRAFT')
-            ->assertSee('SURAT KETERANGAN TIDAK LAYAK K3');
+            ->assertSee('SURAT KETERANGAN')
+            ->assertSee('TIDAK MEMENUHI');
     }
 
     public function test_admin_bidang_lain_cannot_access_suket(): void
@@ -570,6 +656,79 @@ class Pjk3SuketTest extends TestCase
                 'pengawas_id' => $pengawas->id,
             ])
             ->assertForbidden();
+    }
+
+    public function test_admin_bisa_filter_dan_export_zip_suket(): void
+    {
+        Storage::fake('public');
+        $pjk3 = $this->makePjk3User();
+        $uji = $this->makePenyediaUser('PT Diuji Export');
+        $path = 'suket/'.md5((string) $pjk3->id).'/permohonan.pdf';
+        Storage::disk('public')->put($path, '%PDF-1.4 test');
+
+        $diajukan = $this->buatSuketDiajukan($pjk3, $uji);
+        $diajukan->update([
+            'dokumen' => [
+                'surat_permohonan' => ['tipe' => 'file', 'value' => $path],
+                'lhpp' => ['tipe' => 'link', 'value' => 'https://example.com/lhpp'],
+                'skp_pjk3' => ['tipe' => 'link', 'value' => 'https://example.com/skp'],
+                'ahli_k3' => ['tipe' => 'link', 'value' => 'https://example.com/ahli'],
+            ],
+        ]);
+        $selesai = $this->buatSuketDiajukan($pjk3, $uji);
+        $selesai->update([
+            'status' => EtamPjk3Suket::STATUS_TTD_KADIS,
+            'is_layak' => 1,
+            'created_at' => now()->subDays(10),
+        ]);
+
+        $admin = $this->makeUser('super-admin');
+
+        $this->actingAs($admin)
+            ->get(route('pengawasan.suket.admin.pengajuan'))
+            ->assertOk()
+            ->assertSee('Download Excel')
+            ->assertSee('Download ZIP')
+            ->assertSee('Filter status');
+
+        $filtered = collect($this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('pengawasan.suket.admin.pengajuan', [
+                'filter_status' => EtamPjk3Suket::STATUS_DIAJUKAN,
+            ]))
+            ->assertOk()
+            ->json('data'));
+        $this->assertTrue($filtered->contains('id', $diajukan->id));
+        $this->assertFalse($filtered->contains('id', $selesai->id));
+
+        $byDate = collect($this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('pengawasan.suket.admin.pengajuan', [
+                'tanggal_start' => now()->subDay()->toDateString(),
+                'tanggal_end' => now()->toDateString(),
+            ]))
+            ->assertOk()
+            ->json('data'));
+        $this->assertTrue($byDate->contains('id', $diajukan->id));
+        $this->assertFalse($byDate->contains('id', $selesai->id));
+
+        $excel = $this->actingAs($admin)
+            ->get(route('pengawasan.suket.admin.pengajuan.export', [
+                'mode' => 'excel',
+                'filter_status' => EtamPjk3Suket::STATUS_DIAJUKAN,
+            ]))
+            ->assertOk();
+        $excel->assertHeader('content-type', 'application/vnd.ms-excel; charset=UTF-8');
+        $this->assertStringContainsString('PT Diuji Export', $excel->streamedContent());
+
+        $zip = $this->actingAs($admin)
+            ->get(route('pengawasan.suket.admin.pengajuan.export', [
+                'mode' => 'zip',
+                'filter_status' => EtamPjk3Suket::STATUS_DIAJUKAN,
+            ]))
+            ->assertOk();
+        $this->assertStringContainsString('application/zip', (string) $zip->headers->get('content-type'));
+        $this->assertSame('PK', substr($zip->getFile()->getContent(), 0, 2));
     }
 
     private function buatSuketDiajukan(User $pjk3, User $uji): EtamPjk3Suket

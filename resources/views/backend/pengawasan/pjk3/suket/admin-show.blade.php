@@ -25,18 +25,26 @@
                 @include('backend.pengawasan.pjk3.suket._info', ['timelineAdmin' => true])
 
                 @if ((int) $suket->status >= \App\Models\Pengawasan\Pjk3\EtamPjk3Suket::STATUS_DRAFT)
-                    <div class="mb-3">
+                    <div class="mb-3 d-flex flex-wrap gap-2">
                         <a href="{{ route('pengawasan.suket.admin.cetak-lhpp', $suket->id) }}" target="_blank"
-                            class="btn btn-primary">Cetak LHPP</a>
+                            class="btn btn-primary">Cetak LHA</a>
                         <a href="{{ route('pengawasan.suket.admin.cetak-suket', $suket->id) }}" target="_blank"
                             class="btn btn-success">Cetak Suket</a>
+                        <a href="{{ route('pengawasan.suket.admin.preview-draft', [$suket->id, 'lha']) }}" target="_blank"
+                            class="btn btn-outline-primary" title="Tampilan draft LHA (watermark DRAFT)">Draft LHA</a>
+                        <a href="{{ route('pengawasan.suket.admin.preview-draft', [$suket->id, 'suket']) }}" target="_blank"
+                            class="btn btn-outline-success" title="Tampilan draft Suket (watermark DRAFT)">Draft Suket</a>
+                        <a href="{{ route('pengawasan.suket.admin.preview-ds', [$suket->id, 'lha']) }}" target="_blank"
+                            class="btn btn-dark" title="PDF LHA yang dikirim ke DS">Preview DS LHA</a>
+                        <a href="{{ route('pengawasan.suket.admin.preview-ds', [$suket->id, 'suket']) }}" target="_blank"
+                            class="btn btn-dark" title="PDF Suket yang dikirim ke DS">Preview DS Suket</a>
                     </div>
                     @if (in_array((int) $suket->status, [
                             \App\Models\Pengawasan\Pjk3\EtamPjk3Suket::STATUS_DRAFT,
-                            \App\Models\Pengawasan\Pjk3\EtamPjk3Suket::STATUS_TTD_PENGAWAS,
+                            \App\Models\Pengawasan\Pjk3\EtamPjk3Suket::STATUS_ACC_KABID,
                         ], true) && auth()->user()?->bisaAksesTte())
                         <div class="alert alert-info">
-                            Tanda tangan elektronik LHPP/Suket dilakukan dari menu
+                            Tanda tangan elektronik LHA/Suket dilakukan dari menu
                             <a href="{{ route('tte.menunggu') }}">TTE</a>.
                             Daftar hanya menampilkan dokumen yang ditujukan kepada Anda.
                         </div>
@@ -74,10 +82,10 @@
                 @if ($canAnalisis)
                     <div class="card mb-3">
                         <div class="card-header">
-                            <h5 class="mb-0">LHPP dinas — diisi pengawas</h5>
+                            <h5 class="mb-0">LHA (Laporan Hasil Analisa) — diisi pengawas</h5>
                         </div>
                         <div class="card-body">
-                            <p class="text-muted">Isi sesuai LHPP PJK3 yang diunggah di atas. Data ini masuk ke LHPP dan
+                            <p class="text-muted">Isi sesuai LHPP PJK3 yang diunggah di atas. Data ini masuk ke LHA dan
                                 Suket yang ditandatangani.</p>
                             <form id="formAnalisis">
                                 @csrf
@@ -332,6 +340,96 @@
                     </div>
                 @endif
 
+                @if ($canAjukanKasi ?? false)
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h5 class="mb-0">Ajukan ke Kepala Seksi</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted">TTE pengawas sudah selesai. Ajukan LHA/Suket ke Kasi untuk diteruskan ke Kabid.</p>
+                            <form id="formAjukanKasi">
+                                @csrf
+                                <div class="mb-3">
+                                    <label class="form-label">Catatan</label>
+                                    <textarea name="catatan" class="form-control" rows="2"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Ajukan ke Kasi</button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
+                @if ($canAjukanKabid ?? false)
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h5 class="mb-0">Ajukan ke Kepala Bidang</h5>
+                        </div>
+                        <div class="card-body">
+                            <form id="formAjukanKabid">
+                                @csrf
+                                <div class="mb-3">
+                                    <label class="form-label">Catatan</label>
+                                    <textarea name="catatan" class="form-control" rows="2"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-primary">Ajukan ke Kabid</button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
+                @if ($canAccKabid ?? false)
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <h5 class="mb-0">ACC Kepala Bidang</h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted">Setelah ACC, LHA dan Suket masuk antrean TTE Kepala Dinas.</p>
+                            <form id="formAccKabid">
+                                @csrf
+                                <div class="mb-3">
+                                    <label class="form-label">Catatan</label>
+                                    <textarea name="catatan" class="form-control" rows="2"></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-success">ACC &amp; lanjut TTE Kadis</button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+
+                <div class="card mb-3">
+                    <div class="card-header">
+                        <h5 class="mb-0">Riwayat proses</h5>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Waktu</th>
+                                        <th>Aksi</th>
+                                        <th>Oleh</th>
+                                        <th>Catatan</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse ($suket->riwayat as $item)
+                                        <tr>
+                                            <td>{{ optional($item->created_at)->format('d-m-Y H:i') }}</td>
+                                            <td>{{ $item->aksiLabel() }}</td>
+                                            <td>{{ $item->user->name ?? '-' }}</td>
+                                            <td>{{ $item->catatan ?: '-' }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr>
+                                            <td colspan="4" class="text-center text-muted">Belum ada riwayat.</td>
+                                        </tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
                 <a href="{{ route('pengawasan.suket.admin.pengajuan') }}" class="btn btn-secondary mb-4">Kembali</a>
             </div>
         </div>
@@ -341,12 +439,11 @@
 @push('js')
     <script>
         $(document).ready(function() {
-            $('#formDispo').on('submit', function(e) {
-                e.preventDefault();
+            function postAksi(url, data) {
                 $.ajax({
-                    url: '{{ route('pengawasan.suket.admin.disposisi', $suket->id) }}',
+                    url: url,
                     type: 'POST',
-                    data: $(this).serialize(),
+                    data: data,
                     success: function(response) {
                         if (response.success) {
                             Swal.fire('Berhasil', response.message, 'success').then(function() {
@@ -369,6 +466,23 @@
                             'Gagal memproses', 'error');
                     }
                 });
+            }
+
+            $('#formDispo').on('submit', function(e) {
+                e.preventDefault();
+                postAksi('{{ route('pengawasan.suket.admin.disposisi', $suket->id) }}', $(this).serialize());
+            });
+            $('#formAjukanKasi').on('submit', function(e) {
+                e.preventDefault();
+                postAksi('{{ route('pengawasan.suket.admin.ajukan-kasi', $suket->id) }}', $(this).serialize());
+            });
+            $('#formAjukanKabid').on('submit', function(e) {
+                e.preventDefault();
+                postAksi('{{ route('pengawasan.suket.admin.ajukan-kabid', $suket->id) }}', $(this).serialize());
+            });
+            $('#formAccKabid').on('submit', function(e) {
+                e.preventDefault();
+                postAksi('{{ route('pengawasan.suket.admin.acc-kabid', $suket->id) }}', $(this).serialize());
             });
 
             if (!$('#formAnalisis').length) {

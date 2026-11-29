@@ -69,6 +69,36 @@ class BlkModuleTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_admin_bisa_export_excel_daftar_pelatihan(): void
+    {
+        $blk = EtamBlk::create([
+            'nama_lembaga' => 'BLK Export List',
+            'tipe_lembaga' => 1,
+            'provinsi_id' => 64,
+            'kode_struktur' => '34',
+        ]);
+        $this->makePelatihan($blk->id, EtamBlkPelatihan::UNTUK_PENCARI)
+            ->update(['nama_pelatihan' => 'Pelatihan Export List']);
+
+        $admin = $this->makeUser('admin-balai', [
+            'kode_struktur' => '34',
+            'lokasi_kerja' => '64',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('blk.pelatihan.index'))
+            ->assertOk()
+            ->assertSee('Download Excel')
+            ->assertSee(route('blk.pelatihan.export'), false);
+
+        $export = $this->actingAs($admin)
+            ->get(route('blk.pelatihan.export'))
+            ->assertOk();
+        $export->assertHeader('content-type', 'application/vnd.ms-excel; charset=UTF-8');
+        $this->assertStringContainsString('Pelatihan Export List', $export->streamedContent());
+        $this->assertStringContainsString('BLK Export List', $export->streamedContent());
+    }
+
     public function test_pencari_kerja_can_register_to_pelatihan(): void
     {
         $blk = EtamBlk::create([
@@ -505,6 +535,80 @@ class BlkModuleTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_admin_bisa_download_pdf_template_wawancara_pretest_dan_cbt(): void
+    {
+        $blk = EtamBlk::create([
+            'nama_lembaga' => 'BLK PDF Template',
+            'tipe_lembaga' => 1,
+            'provinsi_id' => 64,
+            'kode_struktur' => '34',
+        ]);
+        $admin = $this->makeUser('admin-balai', [
+            'kode_struktur' => '34',
+            'lokasi_kerja' => '64',
+        ]);
+
+        $wawancara = $this->makeForm($blk->id, EtamBlkForm::JENIS_WAWANCARA, 'Wawancara PDF');
+        $pretest = $this->makeForm($blk->id, EtamBlkForm::JENIS_PRETEST, 'Pretest PDF');
+        $cbt = EtamBlkForm::create([
+            'blk_id' => $blk->id,
+            'jenis' => EtamBlkForm::JENIS_CBT,
+            'nama' => 'CBT PDF',
+            'jumlah_pilihan' => 4,
+        ]);
+        EtamBlkFormPertanyaan::create([
+            'form_id' => $cbt->id,
+            'urutan' => 1,
+            'jenis_pertanyaan' => EtamBlkFormPertanyaan::JENIS_PILIHAN,
+            'pertanyaan' => 'Ibu kota Indonesia?',
+            'pilihan' => json_encode(['Jakarta', 'Bandung', 'Surabaya', 'Medan']),
+            'kunci' => 'Jakarta',
+            'wajib' => 0,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('blk.form.edit', ['wawancara', $wawancara->id]))
+            ->assertOk()
+            ->assertSee('Download PDF');
+
+        $this->actingAs($admin)
+            ->get(route('blk.form.edit', ['pretest', $pretest->id]))
+            ->assertOk()
+            ->assertSee('Download PDF');
+
+        $this->actingAs($admin)
+            ->get(route('blk.form.edit', ['cbt', $cbt->id]))
+            ->assertOk()
+            ->assertSee('PDF tanpa kunci')
+            ->assertSee('PDF dengan kunci');
+
+        foreach (['wawancara' => $wawancara->id, 'pretest' => $pretest->id] as $jenis => $id) {
+            $pdf = $this->actingAs($admin)
+                ->get(route('blk.form.pdf', [$jenis, $id]))
+                ->assertOk();
+            $this->assertStringContainsString('application/pdf', (string) $pdf->headers->get('content-type'));
+            $this->assertStringStartsWith('%PDF', $pdf->getContent());
+        }
+
+        $pdfTanpa = $this->actingAs($admin)
+            ->get(route('blk.form.pdf', ['cbt', $cbt->id]))
+            ->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdfTanpa->getContent());
+        $this->assertStringNotContainsString(
+            '-kunci',
+            strtolower((string) $pdfTanpa->headers->get('content-disposition'))
+        );
+
+        $pdfKunci = $this->actingAs($admin)
+            ->get(route('blk.form.pdf', ['cbt', $cbt->id, 'dengan_kunci' => 1]))
+            ->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdfKunci->getContent());
+        $this->assertStringContainsString(
+            '-kunci',
+            strtolower((string) $pdfKunci->headers->get('content-disposition'))
+        );
+    }
+
     public function test_wawancara_template_is_scoped_per_balai(): void
     {
         $blkA = EtamBlk::create([
@@ -878,9 +982,15 @@ class BlkModuleTest extends TestCase
             route('blk.pelatihan.peserta.wawancara.store', [$pelatihan->id, $peserta->id]),
             [
                 'submit' => 1,
+                'hasil_wawancara' => EtamBlkPelatihanPeserta::HASIL_WAWANCARA_DIPRIORITASKAN,
                 'jawaban' => [$wawancaraJawaban->id => 'Ingin kerja'],
             ]
         )->assertRedirect(route('blk.pelatihan.peserta.wawancara', [$pelatihan->id, $peserta->id]));
+
+        $this->assertSame(
+            EtamBlkPelatihanPeserta::HASIL_WAWANCARA_DIPRIORITASKAN,
+            $peserta->fresh()->hasil_wawancara
+        );
 
         $this->actingAs($pencariUser)
             ->get(route('blk.pelatihan.pretest', $pelatihan->id))

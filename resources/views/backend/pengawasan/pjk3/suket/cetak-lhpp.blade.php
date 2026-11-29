@@ -12,12 +12,19 @@
     $perangkat = $suket->perangkat;
     $teknis = $perangkat->isNotEmpty() ? $perangkat : $suket->nilaiLhpp('data_teknis', []);
     $ujiJson = $suket->nilaiLhpp('item_uji', []);
+    $tanggalPeriksa = optional($suket->tanggal_pemeriksaan)->translatedFormat('d F Y') ?? '-';
+    $tempat = $suket->nilaiLhpp('tempat_pengujian') ?: ($suket->lokasi_alat ?: '-');
+    $bidangAhli = $suket->namaBidangAhliK3() ?: '-';
+    $pengawas = $suket->pengawas;
+    $jabatanPengawas = $pengawas?->admin?->jabatan;
+    $tanggalTtd = optional($suket->ttd_pengawas_at ?? $suket->tanggal_pemeriksaan)->translatedFormat('d F Y')
+        ?? now()->translatedFormat('d F Y');
 @endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>LHPP {{ $suket->nomor_suket }}</title>
+    <title>LHA {{ $suket->nomor_suket }}</title>
     @include('backend.pengawasan.pjk3.suket._cetak-k3-style')
 </head>
 <body>
@@ -35,68 +42,128 @@
     @unless ($untukDs)
         <p class="no-print"><button onclick="window.print()">Cetak</button></p>
     @endunless
-    <div class="kop">
-        <h3>PEMERINTAH PROVINSI KALIMANTAN TIMUR</h3>
-        <h4>DINAS TENAGA KERJA DAN TRANSMIGRASI</h4>
-        <p>Bidang Pembinaan dan Pengawasan Ketenagakerjaan</p>
-        <p>Laporan Hasil Pemeriksaan dan Pengujian (LHPP) K3</p>
-        <p>Ahli K3 Bidang {{ $suket->namaBidangAhliK3() }}</p>
-    </div>
 
-    <h4>1. Dasar pelaksanaan</h4>
-    <p>{!! nl2br(e($suket->nilaiLhpp('dasar_hukum') ?: '-')) !!}</p>
+    @include('backend.pengawasan.pjk3.suket._cetak-k3-kop')
 
-    <h4>2. Waktu dan tempat pengujian</h4>
+    <p class="yth">
+        <span class="label">Yth:</span><br>
+        Kepala Dinas Tenaga Kerja dan Transmigrasi Prov. Kalimantan Timur
+    </p>
+
+    <div class="judul-dok">LAPORAN HASIL ANALISA</div>
+
+    <p>Berdasarkan Pengujian Norma Keselamatan dan Kesehatan Kerja di Perusahaan yang
+        dilakukan oleh Ahli K3 {{ $bidangAhli }} Perusahaan Jasa Keselamatan dan
+        Kesehatan Kerja (PJK3) {{ $pjk3->name ?? '-' }} pada tanggal {{ $tanggalPeriksa }},
+        dengan ini kami laporkan hasil Pengujian sebagai berikut:</p>
+
+    <p class="bagian">1. Dasar Pelaksanaan</p>
+    <div>{!! nl2br(e($suket->nilaiLhpp('dasar_hukum') ?: '-')) !!}</div>
+
+    <p class="bagian">2. Waktu dan Tempat</p>
     <table class="data">
         <tr>
-            <td width="32%">Tanggal pemeriksaan</td>
-            <td>: {{ optional($suket->tanggal_pemeriksaan)->translatedFormat('d F Y') ?? '-' }}</td>
+            <td class="label">a. Tanggal pelaksanaan</td>
+            <td class="sep">:</td>
+            <td>{{ $tanggalPeriksa }}</td>
         </tr>
         <tr>
-            <td>Tempat pengujian</td>
-            <td>: {{ $suket->nilaiLhpp('tempat_pengujian') ?: ($suket->lokasi_alat ?: '-') }}</td>
-        </tr>
-        <tr>
-            <td>PJK3 pemeriksa</td>
-            <td>: {{ $pjk3->name ?? '-' }}</td>
-        </tr>
-        <tr>
-            <td>Nomor LHPP PJK3</td>
-            <td>: {{ $suket->nilaiLhpp('nomor_lhpp_pjk3') ?: '-' }}</td>
+            <td class="label">b. Tempat pengujian</td>
+            <td class="sep">:</td>
+            <td>{{ $tempat }}@if ($perusahaan?->name)<br>{{ $perusahaan->name }}@endif</td>
         </tr>
     </table>
 
-    <h4>3. Data perusahaan</h4>
+    <p class="bagian">3. Data Perusahaan</p>
     <table class="data">
-        <tr><td width="32%">Nama perusahaan</td><td>: {{ $perusahaan->name ?? '-' }}</td></tr>
-        <tr><td>Alamat</td><td>: {{ $perusahaan->alamat ?? '-' }}</td></tr>
-        <tr><td>Nama pengurus</td><td>: {{ $suket->nilaiLhpp('nama_pengurus') ?: '-' }}</td></tr>
-        <tr><td>Jenis usaha</td><td>: {{ $suket->nilaiLhpp('jenis_usaha') ?: '-' }}</td></tr>
-        <tr><td>Jumlah pekerja</td><td>: {{ $suket->nilaiLhpp('jumlah_pekerja') !== '' && $suket->nilaiLhpp('jumlah_pekerja') !== null ? $suket->nilaiLhpp('jumlah_pekerja') : '-' }}</td></tr>
-        <tr><td>WLKP</td><td>: {{ $suket->nilaiLhpp('nomor_wlkp') ?: '-' }}</td></tr>
-        <tr><td>NIB</td><td>: {{ $perusahaan->nib ?? '-' }}</td></tr>
+        <tr>
+            <td class="label">a. Nama perusahaan</td>
+            <td class="sep">:</td>
+            <td>{{ $perusahaan->name ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">b. Alamat perusahaan</td>
+            <td class="sep">:</td>
+            <td>{{ $perusahaan->alamat ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">c. Nama pengurus</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('nama_pengurus') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">d. Jenis usaha</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('jenis_usaha') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">e. Jumlah pekerja</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('jumlah_pekerja') !== '' && $suket->nilaiLhpp('jumlah_pekerja') !== null ? $suket->nilaiLhpp('jumlah_pekerja') : '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">f. WLKP</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('nomor_wlkp') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">g. NIB</td>
+            <td class="sep">:</td>
+            <td>{{ $perusahaan->nib ?? '-' }}</td>
+        </tr>
     </table>
 
-    <h4>4. Objek K3</h4>
+    <p class="bagian">4. Data Objek Pengujian</p>
     <table class="data">
-        <tr><td width="32%">Objek / alat</td><td>: {{ $suket->nama_alat }}</td></tr>
-        <tr><td>Jenis / kategori</td><td>: {{ $suket->jenis->nama ?? '-' }} / {{ $suket->kategori->nama ?? '-' }}</td></tr>
-        <tr><td>Lokasi alat</td><td>: {{ $suket->lokasi_alat }}</td></tr>
-        <tr><td>Nomor unit</td><td>: {{ $suket->nilaiLhpp('nomor_unit') ?: '-' }}</td></tr>
-        <tr><td>Nomor seri</td><td>: {{ $suket->nilaiLhpp('nomor_seri') ?: '-' }}</td></tr>
-        <tr><td>Pabrik</td><td>: {{ $suket->nilaiLhpp('pabrik') ?: '-' }}</td></tr>
-        <tr><td>Model</td><td>: {{ $suket->nilaiLhpp('model') ?: '-' }}</td></tr>
-        <tr><td>Negara pembuat</td><td>: {{ $suket->nilaiLhpp('negara_pembuat') ?: '-' }}</td></tr>
-        <tr><td>Tahun pasang</td><td>: {{ $suket->nilaiLhpp('tahun_pasang') ?: '-' }}</td></tr>
-        <tr><td>Kapasitas / jumlah</td><td>: {{ $suket->kapasitas_alat ?: '-' }} / {{ $suket->jumlah_unit }} unit</td></tr>
+        <tr>
+            <td class="label">a. Objek K3</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->kategori->nama ?? ($suket->nama_alat ?: '-') }}</td>
+        </tr>
+        <tr>
+            <td class="label">b. Jenis objek K3</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->jenis->nama ?? ($suket->nama_alat ?: '-') }}</td>
+        </tr>
+        <tr>
+            <td class="label">c. Nomor Unit</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('nomor_unit') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">d. Nomor Seri</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('nomor_seri') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">e. Pabrik Pembuat</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('pabrik') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">f. Model</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('model') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">g. Negara Asal Pembuat</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('negara_pembuat') ?: '-' }}</td>
+        </tr>
+        <tr>
+            <td class="label">h. Tahun Pemasangan</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('tahun_pasang') ?: '-' }}</td>
+        </tr>
     </table>
 
-    <h4>5. Data teknis objek pengujian</h4>
+    <p class="bagian">5. Data Teknis Objek Pengujian</p>
     @if ($perangkat->isNotEmpty())
         <table class="data">
             @foreach ($perangkat as $i => $row)
                 <tr>
-                    <td width="32%" valign="top">{{ $i < 26 ? chr(97 + $i) : $i + 1 }}. {{ $row->nama ?: ($row->jenis->nama ?? '-') }}</td>
+                    <td class="label" valign="top">{{ $i < 26 ? chr(97 + $i) : $i + 1 }}. {{ $row->nama ?: ($row->jenis->nama ?? '-') }}</td>
+                    <td class="sep">:</td>
                     <td>
                         Merk : {{ $row->merk ?: '-' }}<br>
                         Jumlah : {{ $row->jumlah ?: '-' }}<br>
@@ -109,7 +176,8 @@
         <table class="data">
             @foreach ($teknis as $i => $row)
                 <tr>
-                    <td width="32%" valign="top">{{ $i < 26 ? chr(97 + $i) : $i + 1 }}. {{ $row['nama'] ?? '-' }}</td>
+                    <td class="label" valign="top">{{ $i < 26 ? chr(97 + $i) : $i + 1 }}. {{ $row['nama'] ?? '-' }}</td>
+                    <td class="sep">:</td>
                     <td>
                         Merk : {{ $row['merk'] ?? '-' }}<br>
                         Jumlah : {{ $row['jumlah'] ?? '-' }}<br>
@@ -122,30 +190,31 @@
         <p>-</p>
     @endif
 
-    <h4>6. Analisis pengujian</h4>
+    <p class="bagian">6. Analisis</p>
+    <p>Berdasarkan laporan hasil pengujian {{ $pjk3->name ?? '-' }} Nomor: {{ $suket->nilaiLhpp('nomor_lhpp_pjk3') ?: '-' }},
+        didapatkan hasil pengujian sebagai berikut:</p>
+
     @if ($perangkat->isNotEmpty())
         <table class="grid">
             <thead>
                 <tr>
-                    <th>Perangkat</th>
-                    <th>Item uji</th>
+                    <th>Pemeriksaan/Pengujian</th>
                     <th>Status</th>
-                    <th>Hasil</th>
+                    <th>Keterangan/Hasil</th>
                 </tr>
             </thead>
             <tbody>
                 @foreach ($perangkat as $alat)
                     @forelse ($alat->uji as $row)
                         <tr>
-                            <td>{{ $alat->nama }}</td>
-                            <td>{{ $row->item ?: '-' }}</td>
+                            <td>{{ $row->item ?: ($alat->nama ?: '-') }}</td>
                             <td>{{ $row->statusLabel() }}</td>
                             <td>{{ $row->hasil ?: '-' }}</td>
                         </tr>
                     @empty
                         <tr>
                             <td>{{ $alat->nama }}</td>
-                            <td colspan="3">-</td>
+                            <td colspan="2">-</td>
                         </tr>
                     @endforelse
                 @endforeach
@@ -155,9 +224,9 @@
         <table class="grid">
             <thead>
                 <tr>
-                    <th>Item uji</th>
+                    <th>Pemeriksaan/Pengujian</th>
                     <th>Status</th>
-                    <th>Hasil</th>
+                    <th>Keterangan/Hasil</th>
                 </tr>
             </thead>
             <tbody>
@@ -171,28 +240,68 @@
             </tbody>
         </table>
     @endif
-    <p>{!! nl2br(e($suket->nilaiLhpp('narasi_uji') ?: $suket->hasil_analisis ?: '-')) !!}</p>
 
-    <h4>7. Kesimpulan dan saran</h4>
-    <div class="hasil">KESIMPULAN: {{ $hasil }} DIPAKAI / DIOPERASIKAN</div>
-    <p>{!! nl2br(e($suket->hasil_analisis ?: '-')) !!}</p>
-    <p><strong>Saran:</strong></p>
-    <p>{!! nl2br(e($suket->rekomendasi ?: '-')) !!}</p>
+    <div>{!! nl2br(e($suket->nilaiLhpp('narasi_uji') ?: '-')) !!}</div>
 
-    <div class="ttd">
-        <p>Pengawas Ketenagakerjaan</p>
-        <div class="space">
-            @if (! $untukDs && $suket->ttd_pengawas_at)
-                <p><em>Telah ditandatangani secara elektronik</em><br>
-                    {{ optional($suket->ttd_pengawas_at)->format('d-m-Y H:i') }}</p>
-            @elseif ($untukDs)
-                @include('backend.tte._qr-ttd')
-            @else
-                <br><br><br>
-            @endif
-        </div>
-        <p><strong><u>{{ $suket->pengawas->name ?? '................................' }}</u></strong></p>
+    <p class="bagian">7. Kesimpulan dan Saran</p>
+    <p><strong>a. Kesimpulan</strong></p>
+    <p>- {{ $suket->hasil_analisis ?: ('Berdasarkan hasil pemeriksaan dan pengujian menunjukkan hasil '.$hasil.' persyaratan Keselamatan dan Kesehatan Kerja.') }}</p>
+    <p><strong>b. Saran</strong></p>
+    <div>- {!! nl2br(e($suket->rekomendasi ?: '-')) !!}</div>
+
+    @php
+        $slotTte = $slotTte ?? 'pengawas';
+        $kadis = $kadis ?? null;
+        $jabatanKadis = $kadis?->admin?->jabatan;
+    @endphp
+    <div class="ttd-block">
+        <p class="ttd-tanggal">Samarinda, {{ $tanggalTtd }}</p>
+        <table class="ttd-wrap">
+            <tr>
+                <td class="ttd-jabatan">
+                    <p>Menyetujui,<br>Kepala Dinas</p>
+                </td>
+                <td class="ttd-jabatan">
+                    <p>Pengawas<br>Ketenagakerjaan</p>
+                </td>
+            </tr>
+            <tr>
+                <td class="ttd-qr-cell">
+                    <div class="ttd-space">
+                        @if (! $untukDs && $suket->ttd_kadis_at)
+                            <p><em>Telah ditandatangani secara elektronik</em><br>
+                                {{ optional($suket->ttd_kadis_at)->format('d-m-Y H:i') }}</p>
+                        @elseif ($untukDs)
+                            @include('backend.tte._qr-ttd')
+                        @endif
+                    </div>
+                </td>
+                <td class="ttd-qr-cell">
+                    <div class="ttd-space">
+                        @if (! $untukDs && $suket->ttd_pengawas_at)
+                            <p><em>Telah ditandatangani secara elektronik</em><br>
+                                {{ optional($suket->ttd_pengawas_at)->format('d-m-Y H:i') }}</p>
+                        @elseif ($untukDs)
+                            @include('backend.tte._qr-ttd')
+                        @endif
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td class="ttd-nama-cell">
+                    <p class="ttd-nama">{{ $kadis->name ?? 'Kepala Dinas Tenaga Kerja dan Transmigrasi' }}</p>
+                    @if ($jabatanKadis)
+                        <p class="ttd-meta">{{ $jabatanKadis }}</p>
+                    @endif
+                </td>
+                <td class="ttd-nama-cell">
+                    <p class="ttd-nama">{{ $pengawas->name ?? '................................' }}</p>
+                    @if ($jabatanPengawas)
+                        <p class="ttd-meta">{{ $jabatanPengawas }}</p>
+                    @endif
+                </td>
+            </tr>
+        </table>
     </div>
-    <div style="clear:both"></div>
 </body>
 </html>

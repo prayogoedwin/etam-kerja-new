@@ -41,7 +41,7 @@ class PesertaController extends Controller
             if ((int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENYEDIA) {
                 $datas = EtamBlkPelatihanPesertaPerusahaan::query()
                     ->where('blk_pelatihan_id', $pelatihan->id)
-                    ->select('id', 'name', 'nib', 'email', 'hp', 'alamat', 'status_pendaftaran', 'alasan_status');
+                    ->select('id', 'name', 'nib', 'email', 'hp', 'alamat', 'status_pendaftaran', 'hasil_wawancara', 'alasan_status');
                 $this->applyStatusFilter($datas, $request);
 
                 return DataTables::of($datas)
@@ -52,16 +52,19 @@ class PesertaController extends Controller
                     ->addColumn('status_label', function (EtamBlkPelatihanPesertaPerusahaan $data) {
                         return $this->statusBadge((int) $data->status_pendaftaran);
                     })
+                    ->addColumn('hasil_wawancara_label', function (EtamBlkPelatihanPesertaPerusahaan $data) {
+                        return EtamBlkPelatihanPeserta::hasilWawancaraBadge($data->hasil_wawancara);
+                    })
                     ->addColumn('options', function (EtamBlkPelatihanPesertaPerusahaan $data) use ($pelatihan) {
                         return $this->pesertaOptionButtons($pelatihan, $data);
                     })
-                    ->rawColumns(['status_label', 'options'])
+                    ->rawColumns(['status_label', 'hasil_wawancara_label', 'options'])
                     ->make(true);
             }
 
             $datas = EtamBlkPelatihanPeserta::query()
                 ->where('blk_pelatihan_id', $pelatihan->id)
-                ->select('id', 'name', 'ktp', 'email', 'hp', 'alamat', 'status_pendaftaran', 'status_ttd', 'alasan_status', 'nomor_sertifikat');
+                ->select('id', 'name', 'ktp', 'email', 'hp', 'alamat', 'status_pendaftaran', 'hasil_wawancara', 'status_ttd', 'alasan_status', 'nomor_sertifikat');
             $this->applyStatusFilter($datas, $request);
 
             return DataTables::of($datas)
@@ -79,6 +82,9 @@ class PesertaController extends Controller
                 ->addColumn('status_label', function (EtamBlkPelatihanPeserta $data) {
                     return $this->statusBadge((int) $data->status_pendaftaran);
                 })
+                ->addColumn('hasil_wawancara_label', function (EtamBlkPelatihanPeserta $data) {
+                    return EtamBlkPelatihanPeserta::hasilWawancaraBadge($data->hasil_wawancara);
+                })
                 ->addColumn('status_ttd_label', function (EtamBlkPelatihanPeserta $data) use ($pelatihan) {
                     $html = EtamBlkPelatihanPeserta::statusTtdBadge((int) $data->status_ttd);
                     $tombolUnduh = $data->tombolUnduhBerkas('blk.pelatihan.peserta.unduh', [
@@ -94,7 +100,7 @@ class PesertaController extends Controller
                 ->addColumn('options', function (EtamBlkPelatihanPeserta $data) use ($pelatihan) {
                     return $this->pesertaOptionButtons($pelatihan, $data);
                 })
-                ->rawColumns(['checkbox', 'status_label', 'status_ttd_label', 'options'])
+                ->rawColumns(['checkbox', 'status_label', 'hasil_wawancara_label', 'status_ttd_label', 'options'])
                 ->make(true);
         }
 
@@ -102,6 +108,75 @@ class PesertaController extends Controller
         $isPencari = (int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENCARI;
 
         return view('backend.blk.pelatihan.peserta', compact('pelatihan', 'statusLabels', 'isPencari'));
+    }
+
+    public function exportExcel(Request $request, string $pelatihanId)
+    {
+        if (! $this->canCreatePelatihan()) {
+            abort(403);
+        }
+
+        $pelatihan = EtamBlkPelatihan::findOrFail($pelatihanId);
+        if (! $this->canAccessBlk((int) $pelatihan->blk_id)) {
+            abort(403);
+        }
+
+        $isPencari = (int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENCARI;
+        $query = $isPencari
+            ? EtamBlkPelatihanPeserta::query()->where('blk_pelatihan_id', $pelatihan->id)
+            : EtamBlkPelatihanPesertaPerusahaan::query()->where('blk_pelatihan_id', $pelatihan->id);
+        $this->applyStatusFilter($query, $request);
+        $rows = $query->orderBy('name')->get();
+
+        $statusFilter = $request->filled('filter_status') && $request->input('filter_status') !== ''
+            ? (EtamBlkPelatihanPeserta::statusLabels()[(int) $request->input('filter_status')] ?? 'filter')
+            : 'semua';
+        $slug = preg_replace('/[^a-z0-9]+/i', '-', strtolower((string) $pelatihan->nama_pelatihan)) ?: 'pelatihan';
+        $filename = 'peserta-'.$slug.'-'.$statusFilter.'-'.now()->format('Ymd-His').'.xls';
+
+        $headers = [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ];
+
+        $identitasHeader = $isPencari ? 'NIK' : 'NIB';
+        $hasilLabels = EtamBlkPelatihanPeserta::hasilWawancaraLabels();
+        $statusLabels = EtamBlkPelatihanPeserta::statusLabels();
+
+        $callback = function () use ($rows, $isPencari, $identitasHeader, $hasilLabels, $statusLabels) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            $header = ['No', 'Nama', $identitasHeader, 'Email', 'HP', 'Status', 'Hasil Wawancara'];
+            if ($isPencari) {
+                $header[] = 'Status TTD';
+                $header[] = 'Nomor Sertifikat';
+            }
+            $header[] = 'Alasan Status';
+            fputcsv($handle, $header, ';');
+
+            foreach ($rows as $index => $row) {
+                $line = [
+                    $index + 1,
+                    $row->name ?? '',
+                    $isPencari ? ($row->ktp ?? '') : ($row->nib ?? ''),
+                    $row->email ?? '',
+                    $row->hp ?? '',
+                    $statusLabels[(int) $row->status_pendaftaran] ?? '',
+                    $hasilLabels[$row->hasil_wawancara] ?? ($row->hasil_wawancara ? (string) $row->hasil_wawancara : ''),
+                ];
+                if ($isPencari) {
+                    $line[] = EtamBlkPelatihanPeserta::statusTtdLabels()[(int) $row->status_ttd] ?? '';
+                    $line[] = $row->nomor_sertifikat ?? '';
+                }
+                $line[] = $row->alasan_status ?? '';
+                fputcsv($handle, $line, ';');
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     public function updateStatus(Request $request, string $pelatihanId, string $pesertaId)

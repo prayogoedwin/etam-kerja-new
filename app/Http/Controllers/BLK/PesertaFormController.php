@@ -12,6 +12,7 @@ use App\Models\UserPencari;
 use App\Models\UserPenyedia;
 use App\Services\Blk\BlkFormAnswerService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class PesertaFormController extends Controller
@@ -35,21 +36,39 @@ class PesertaFormController extends Controller
 
     public function storeWawancara(Request $request, string $pelatihanId, string $pesertaId)
     {
-        [$pelatihan, , $keys] = $this->adminContext($pelatihanId, $pesertaId, EtamBlkForm::JENIS_WAWANCARA);
+        [$pelatihan, $peserta, $keys] = $this->adminContext($pelatihanId, $pesertaId, EtamBlkForm::JENIS_WAWANCARA);
+
+        $submit = $request->boolean('submit');
+        $rules = [
+            'hasil_wawancara' => [
+                $submit ? 'required' : 'nullable',
+                Rule::in(array_keys(EtamBlkPelatihanPeserta::hasilWawancaraLabels())),
+            ],
+        ];
 
         try {
+            $validated = $request->validate($rules, [
+                'hasil_wawancara.required' => 'Hasil wawancara wajib dipilih sebelum dikirim.',
+            ]);
+
             $this->answers->saveAnswers(
                 $pelatihan,
                 EtamBlkForm::JENIS_WAWANCARA,
                 $keys,
                 (array) $request->input('jawaban', []),
-                $request->boolean('submit')
+                $submit
             );
         } catch (ValidationException $e) {
             return redirect()->back()->withErrors($e->errors())->withInput();
         }
 
-        $message = $request->boolean('submit')
+        if (array_key_exists('hasil_wawancara', $validated) && $validated['hasil_wawancara'] !== null) {
+            $peserta->hasil_wawancara = $validated['hasil_wawancara'];
+            $peserta->updated_by = auth()->id();
+            $peserta->save();
+        }
+
+        $message = $submit
             ? 'Hasil wawancara berhasil dikirim'
             : 'Draft wawancara tersimpan';
 
@@ -217,7 +236,7 @@ class PesertaFormController extends Controller
             ? EtamBlkPelatihanPesertaPerusahaan::query()->where('blk_pelatihan_id', $pelatihan->id)->get()
             : EtamBlkPelatihanPeserta::query()->where('blk_pelatihan_id', $pelatihan->id)->get();
 
-        $hasil = $pesertaRows->map(function ($peserta) use ($pelatihan, $isPerusahaan) {
+        $hasil = $pesertaRows->map(function ($peserta) use ($pelatihan) {
             $keys = $this->answers->participantKeys($pelatihan, (int) $peserta->id);
             $rows = $this->answers->answersQuery($pelatihan, EtamBlkForm::JENIS_CBT, $keys)->orderBy('urutan')->get();
             $submitted = $rows->contains(fn (EtamBlkPelatihanJawaban $row) => $row->submitted_at !== null);

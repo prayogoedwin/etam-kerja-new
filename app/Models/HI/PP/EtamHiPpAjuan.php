@@ -2,6 +2,9 @@
 
 namespace App\Models\HI\PP;
 
+use App\Models\EtamTte;
+use App\Models\User;
+use App\Models\UserPenyedia;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -10,48 +13,66 @@ class EtamHiPpAjuan extends Model
     use SoftDeletes;
 
     protected $table = 'etam_hi_pp_ajuan';
+
     protected $primaryKey = 'id';
 
     protected $guarded = []; // atau pakai $fillable sesuai kebutuhan
 
     protected $casts = [
-        'tanggal'                 => 'date',
+        'tanggal' => 'date',
         'tanggal_berlaku_pp_baru' => 'date',
-        'status_ttd'              => 'integer',
-        'nomor_sk'                => 'string',
-        'batas_revisi'            => 'date',
-        'verifikasi_admin_at'     => 'datetime',
-        'verifikasi_kasi_at'      => 'datetime',
-        'created_at'              => 'datetime',
-        'updated_at'              => 'datetime',
-        'deleted_at'              => 'datetime',
+        'status_ttd' => 'integer',
+        'nomor_sk' => 'string',
+        'batas_revisi' => 'date',
+        'verifikasi_admin_at' => 'datetime',
+        'verifikasi_kasi_at' => 'datetime',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
     ];
+
+    public static function statusAdminFilterLabels(): array
+    {
+        return [
+            0 => 'Menunggu',
+            1 => 'ACC',
+            2 => 'Revisi',
+            8 => 'Selesai',
+        ];
+    }
+
+    public static function statusAdminLabel(int|string|null $value): string
+    {
+        $labels = self::statusAdminFilterLabels();
+
+        return $labels[(int) $value] ?? (string) ($value ?? '-');
+    }
 
     // ================= Relasi =================
 
     public function jenisAjuan()
     {
-        return $this->belongsTo(\App\Models\HI\PP\EtamHiPpJenisajuan::class, 'jenis_ajuan', 'id');
+        return $this->belongsTo(EtamHiPpJenisajuan::class, 'jenis_ajuan', 'id');
     }
 
     public function syaratDokumen()
     {
-        return $this->hasMany(\App\Models\HI\PP\EtamHiPpDokunggahpenyedia::class, 'ajuan_id', 'id');
+        return $this->hasMany(EtamHiPpDokunggahpenyedia::class, 'ajuan_id', 'id');
     }
 
     public function verifikatorAdmin()
     {
-        return $this->belongsTo(\App\Models\User::class, 'verifikasi_admin_by', 'id');
+        return $this->belongsTo(User::class, 'verifikasi_admin_by', 'id');
     }
 
     public function verifikatorKasi()
     {
-        return $this->belongsTo(\App\Models\User::class, 'verifikasi_kasi_by', 'id');
+        return $this->belongsTo(User::class, 'verifikasi_kasi_by', 'id');
     }
 
     public function creator()
     {
-        return $this->belongsTo(\App\Models\User::class, 'created_by', 'id');
+        return $this->belongsTo(User::class, 'created_by', 'id');
     }
 
     /**
@@ -60,7 +81,7 @@ class EtamHiPpAjuan extends Model
      */
     public function perusahaan()
     {
-        return $this->belongsTo(\App\Models\User::class, 'perusahaan_id', 'id');
+        return $this->belongsTo(User::class, 'perusahaan_id', 'id');
     }
 
     /**
@@ -70,8 +91,8 @@ class EtamHiPpAjuan extends Model
     public function profilPenyedia()
     {
         return $this->hasOneThrough(
-            \App\Models\UserPenyedia::class,   // model tujuan
-            \App\Models\User::class,             // model perantara
+            UserPenyedia::class,   // model tujuan
+            User::class,             // model perantara
             'id',                                // FK di users yang menghubungkan ke ajuan (users.id)
             'user_id',                           // FK di users_penyedia yang menghubungkan ke users
             'perusahaan_id',                     // local key di etam_hi_pp_ajuan
@@ -82,21 +103,21 @@ class EtamHiPpAjuan extends Model
     public function logs()
     {
         return $this->hasMany(EtamHiPpLog::class, 'ajuan_id', 'id')
-                    ->orderBy('created_at', 'asc');
+            ->orderBy('created_at', 'asc');
     }
 
     public function tteDokumenFinal()
     {
-        return $this->hasOne(\App\Models\EtamTte::class, 'id_refrensi', 'id')
+        return $this->hasOne(EtamTte::class, 'id_refrensi', 'id')
             ->where('etam_tte.nama_modul', 'hi_pp')
             ->where('etam_tte.nama_table', 'etam_hi_pp_ajuan')
-            ->where('etam_tte.status', \App\Models\EtamTte::STATUS_BERHASIL)
+            ->where('etam_tte.status', EtamTte::STATUS_BERHASIL)
             ->whereNotNull('etam_tte.path_file_after')
             ->where('etam_tte.path_file_after', '!=', '')
             ->ofMany(['id' => 'max'], function ($query): void {
                 $query->where('nama_modul', 'hi_pp')
                     ->where('nama_table', 'etam_hi_pp_ajuan')
-                    ->where('status', \App\Models\EtamTte::STATUS_BERHASIL)
+                    ->where('status', EtamTte::STATUS_BERHASIL)
                     ->whereNotNull('path_file_after')
                     ->where('path_file_after', '!=', '');
             });

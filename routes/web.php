@@ -87,6 +87,9 @@ Route::get('/depan/infografis', [DepanController::class, 'infografis']);
 Route::get('/depan/galeri', [DepanController::class, 'galeri']);
 Route::get('/depan/jobfair', [DepanController::class, 'jobfair']);
 Route::get('/depan/jobfair/{id}', [DepanController::class, 'jobfair_show'])->name('jobfairfront.show');
+Route::get('/depan/pelatihan', [DepanController::class, 'pelatihan'])->name('depan.pelatihan');
+Route::get('/depan/pelatihan/{id}', [DepanController::class, 'pelatihan_show'])->name('depan.pelatihan.show');
+Route::get('/depan/pelatihan/{id}/daftar', [DepanController::class, 'pelatihan_daftar'])->name('depan.pelatihan.daftar');
 Route::get('/depan/berita', [DepanController::class, 'berita']);
 Route::get('/depan/berita/{id}', [DepanController::class, 'show'])->name('berita.show');
 Route::post('/depan/daftar-akun', [DepanController::class, 'daftar_akun'])->name('daftar-akun');
@@ -208,6 +211,8 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
     // route untuk admin
     Route::get('/dashboard', [BackController::class, 'index'])->name('dashboard');
     Route::get('/sample', [BackController::class, 'sample'])->name('sample');
+    Route::get('/dashboard/sample-suket/draft/{dok}', [BackController::class, 'sampleSuketDraft'])->name('dashboard.sample-suket.draft');
+    Route::get('/dashboard/sample-suket/ds-pdf/{dok}', [BackController::class, 'sampleSuketDsPdf'])->name('dashboard.sample-suket.ds-pdf');
     Route::prefix('setting')->middleware(CheckUserRole::class.':super-admin,admin-provinsi')->group(function () {
         Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
         Route::get('/struktur', [StrukturController::class, 'index'])->name('struktur.index');
@@ -383,6 +388,7 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
     Route::prefix('bidang-hi')->group(function () {
         Route::middleware(CheckUserRole::class.':super-admin,admin-provinsi,admin-bidang')->group(function () {
             Route::get('/data-pp', [AdmBidangPpController::class, 'index'])->name('hi.pp.admbidang.index');
+            Route::get('/data-pp/export', [AdmBidangPpController::class, 'export'])->name('hi.pp.admbidang.export');
             Route::get('/data-pp/detail/{id}', [AdmBidangPpController::class, 'detail'])->name('hi.pp.admbidang.detail');
             Route::get('/data-pp/verifikasi/{id}', [AdmBidangPpController::class, 'formVerifikasi'])->name('hi.pp.admbidang.verifikasi');
             Route::post('/data-pp/verifikasi/{id}', [AdmBidangPpController::class, 'submitVerifikasi'])->name('hi.pp.admbidang.verifikasi.submit');
@@ -438,6 +444,7 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
 
     Route::prefix('pendaftaran-pjk3')->name('pengawasan.pjk3.admin.')->middleware(CheckUserRole::class.':super-admin,admin-provinsi,kepala-bidang,kepala-seksi,admin-bidang,petugas-bidang,sekretaris,kepala-sub-bidang,kepala-sub-bagian,eksekutif-provinsi')->group(function () {
         Route::get('/', [AdminPjk3Controller::class, 'index'])->name('index');
+        Route::get('/export', [AdminPjk3Controller::class, 'exportExcel'])->name('export');
         Route::get('/{id}/file/{key}', [AdminPjk3Controller::class, 'file'])->name('file');
         Route::get('/{id}', [AdminPjk3Controller::class, 'show'])->name('show');
         Route::post('/{id}/verifikasi', [AdminPjk3Controller::class, 'verifikasi'])->name('verifikasi');
@@ -445,13 +452,19 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
 
     Route::prefix('layanan-k3')->middleware(CheckUserRole::class.':super-admin,admin-provinsi,kepala-bidang,kepala-seksi,admin-bidang,petugas-bidang,eksekutif-provinsi')->group(function () {
         Route::get('/pengajuan-suket', [AdminSuketController::class, 'pengajuanIndex'])->name('pengawasan.suket.admin.pengajuan');
+        Route::get('/pengajuan-suket/export', [AdminSuketController::class, 'exportZip'])->name('pengawasan.suket.admin.pengajuan.export');
         Route::get('/suket-layak-k3', [AdminSuketController::class, 'terbitIndex'])->name('pengawasan.suket.admin.terbit');
         Route::get('/suket/{id}/file/{key}', [AdminSuketController::class, 'file'])->name('pengawasan.suket.admin.file');
         Route::get('/suket/{id}/cetak-lhpp', [AdminSuketController::class, 'cetakLhpp'])->name('pengawasan.suket.admin.cetak-lhpp');
         Route::get('/suket/{id}/cetak-suket', [AdminSuketController::class, 'cetakSuket'])->name('pengawasan.suket.admin.cetak-suket');
+        Route::get('/suket/{id}/preview-draft/{dok}', [AdminSuketController::class, 'previewDraft'])->name('pengawasan.suket.admin.preview-draft');
+        Route::get('/suket/{id}/preview-ds/{dok}', [AdminSuketController::class, 'previewDs'])->name('pengawasan.suket.admin.preview-ds');
         Route::get('/suket/{id}', [AdminSuketController::class, 'show'])->name('pengawasan.suket.admin.show');
         Route::post('/suket/{id}/disposisi', [AdminSuketController::class, 'disposisi'])->name('pengawasan.suket.admin.disposisi');
         Route::post('/suket/{id}/analisis', [AdminSuketController::class, 'analisis'])->name('pengawasan.suket.admin.analisis');
+        Route::post('/suket/{id}/ajukan-kasi', [AdminSuketController::class, 'ajukanKasi'])->name('pengawasan.suket.admin.ajukan-kasi');
+        Route::post('/suket/{id}/ajukan-kabid', [AdminSuketController::class, 'ajukanKabid'])->name('pengawasan.suket.admin.ajukan-kabid');
+        Route::post('/suket/{id}/acc-kabid', [AdminSuketController::class, 'accKabid'])->name('pengawasan.suket.admin.acc-kabid');
     });
 
     Route::prefix('layanan-k3/master')->middleware(CheckUserRole::class.':super-admin,admin-provinsi,admin-bidang')->group(function () {
@@ -509,16 +522,19 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
                 Route::get('/create', [FormTemplateController::class, 'create'])->name('blk.form.create');
                 Route::post('/', [FormTemplateController::class, 'store'])->name('blk.form.store');
                 Route::get('/{id}/edit', [FormTemplateController::class, 'edit'])->name('blk.form.edit');
+                Route::get('/{id}/pdf', [FormTemplateController::class, 'pdf'])->name('blk.form.pdf');
                 Route::put('/{id}', [FormTemplateController::class, 'update'])->name('blk.form.update');
                 Route::delete('/{id}', [FormTemplateController::class, 'destroy'])->name('blk.form.destroy');
             });
 
             Route::get('/pelatihan/create', [PelatihanController::class, 'create'])->name('blk.pelatihan.create');
+            Route::get('/pelatihan/export', [PelatihanController::class, 'exportExcel'])->name('blk.pelatihan.export');
             Route::post('/pelatihan', [PelatihanController::class, 'store'])->name('blk.pelatihan.store');
             Route::get('/pelatihan/{id}/edit', [PelatihanController::class, 'edit'])->name('blk.pelatihan.edit');
             Route::put('/pelatihan/{id}', [PelatihanController::class, 'update'])->name('blk.pelatihan.update');
             Route::delete('/pelatihan/{id}', [PelatihanController::class, 'destroy'])->name('blk.pelatihan.destroy');
             Route::get('/pelatihan/{id}/peserta', [PesertaController::class, 'index'])->name('blk.pelatihan.peserta');
+            Route::get('/pelatihan/{id}/peserta/export', [PesertaController::class, 'exportExcel'])->name('blk.pelatihan.peserta.export');
             Route::post('/pelatihan/{id}/peserta/ajukan-ttd', [PesertaController::class, 'ajukanTtdMassal'])->name('blk.pelatihan.peserta.ajukan-ttd.massal');
             Route::get('/pelatihan/{id}/peserta/{pesertaId}', [PesertaController::class, 'show'])->name('blk.pelatihan.peserta.show');
             Route::put('/pelatihan/{id}/peserta/{pesertaId}/status', [PesertaController::class, 'updateStatus'])->name('blk.pelatihan.peserta.status');

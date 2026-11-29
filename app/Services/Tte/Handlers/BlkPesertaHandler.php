@@ -112,6 +112,19 @@ class BlkPesertaHandler implements TteModuleHandler
         $this->sertifikat->pdfUntukDs($peserta, $this->kodeDokumen($tte));
     }
 
+    public function urlDetail(EtamTte $tte): ?string
+    {
+        $peserta = EtamBlkPelatihanPeserta::query()->find($tte->id_refrensi);
+        if (! $peserta || ! $peserta->blk_pelatihan_id) {
+            return null;
+        }
+
+        return route('blk.pelatihan.peserta.show', [
+            $peserta->blk_pelatihan_id,
+            $peserta->id,
+        ]);
+    }
+
     private function kodeDokumen(EtamTte $tte): string
     {
         if ($tte->kode_dokumen) {

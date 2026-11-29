@@ -198,6 +198,45 @@ class Pjk3AjuanTest extends TestCase
             ->assertStatus(403);
     }
 
+    public function test_admin_bisa_filter_aktif_dan_export_excel_pjk3(): void
+    {
+        $aktifUser = $this->makePenyediaUser();
+        $nonaktifUser = $this->makePenyediaUser();
+        $aktif = $this->makeAjuan($aktifUser->id, EtamPjk3Ajuan::STATUS_ACC, now()->addYear()->toDateString());
+        $nonaktif = $this->makeAjuan($nonaktifUser->id, EtamPjk3Ajuan::STATUS_ACC, now()->subMonth()->toDateString());
+        $admin = $this->makeUser('super-admin');
+
+        $this->actingAs($admin)
+            ->get(route('pengawasan.pjk3.admin.index'))
+            ->assertOk()
+            ->assertSee('Download Excel')
+            ->assertSee('Filter aktif');
+
+        $aktifRows = collect($this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('pengawasan.pjk3.admin.index', ['filter_aktif' => 'aktif']))
+            ->assertOk()
+            ->json('data'));
+        $this->assertTrue($aktifRows->contains('id', $aktif->id));
+        $this->assertFalse($aktifRows->contains('id', $nonaktif->id));
+
+        $nonaktifRows = collect($this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('pengawasan.pjk3.admin.index', ['filter_aktif' => 'nonaktif']))
+            ->assertOk()
+            ->json('data'));
+        $this->assertTrue($nonaktifRows->contains('id', $nonaktif->id));
+        $this->assertFalse($nonaktifRows->contains('id', $aktif->id));
+
+        $export = $this->actingAs($admin)
+            ->get(route('pengawasan.pjk3.admin.export', ['filter_aktif' => 'aktif']))
+            ->assertOk();
+        $export->assertHeader('content-type', 'application/vnd.ms-excel; charset=UTF-8');
+        $isi = $export->streamedContent();
+        $this->assertStringContainsString('PT Demo PJK3', $isi);
+        $this->assertStringContainsString('Aktif', $isi);
+    }
+
     public function test_super_admin_can_verify_acc(): void
     {
         $penyedia = $this->makePenyediaUser();

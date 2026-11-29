@@ -162,7 +162,7 @@
 
                         <li><a href="{{ url('/depan/bkk') }}">BKK</a></li>
 
-                        <li><a href="{{ url('/depan/jobfair') }}">JobFair</a></li>
+                        <li><a href="{{ route('depan.pelatihan') }}">Pelatihan</a></li>
 
                         <li class="dropdown">
                             <a href="#" class="dropdown-toggle" data-toggle="dropdown">Informasi</a>
@@ -170,6 +170,7 @@
                                 <li><a href="{{ url('/depan/infografis') }}">Infografis</a></li>
                                 <li><a href="{{ url('/depan/galeri') }}">Galeri</a></li>
                                 <li><a href="{{ url('/depan/berita') }}">Berita</a></li>
+                                <li><a href="{{ url('/depan/jobfair') }}">Job Fair</a></li>
                                 <li><a href="{{ url('/docs') }}">Dokumentasi Alur</a></li>
                             </ul>
                         </li>

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\UserBkk;
+use App\Models\UserPencari;
+use App\Models\UserPenyedia;
 use App\Rules\RecaptchaV3;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
@@ -57,40 +60,44 @@ class AuthController extends Controller
             switch ($role) {
 
                 case 'pencari-kerja':
-                    $exists = \App\Models\UserPencari::where('name', $userId)->exists();
+                    $exists = UserPencari::where('name', $userId)->exists();
                     if ($exists) {
                         Auth::logout();
+
                         return back()->withErrors(['login_error' => 'Proses registrasi akun pencari kerja anda belum selesai, masuk ke menu daftar untuk menyelesaikan pendaftaran.']);
                     }
                     break;
 
                 case 'penyedia-kerja':
-                    $exists = \App\Models\UserPenyedia::where('name', $userId)->exists();
+                    $exists = UserPenyedia::where('name', $userId)->exists();
                     if ($exists) {
                         Auth::logout();
+
                         return back()->withErrors(['login_error' => 'Proses registrasi akun perusahaan anda belum selesai, masuk ke menu daftar untuk menyelesaikan pendaftaran.']);
                     }
                     break;
 
                 case 'admin-bkk':
-                    $exists = \App\Models\UserBkk::where('name', $userId)->exists();
+                    $exists = UserBkk::where('name', $userId)->exists();
                     if ($exists) {
                         // $rl = encode_url('admin-bkk');
                         // return redirect()
                         // ->to('/depan/daftar?rl=' . $rl)
                         // ->with('info', 'Akun BKK Anda sudah terdaftar. Silakan selesaikan proses pendaftaran.');
                         Auth::logout();
+
                         return back()->withErrors(['login_error' => 'Proses registrasi akun BKK anda belum selesai, masuk ke menu daftar untuk menyelesaikan pendaftaran.']);
                     }
                     break;
             }
 
-            // Redirect berdasarkan role
-            return match ($user->roles[0]['name']) {
-                'eksekutif-provinsi' => redirect()->route('dashboard.eksekutif'),
-                'eksekutif-kabkota' => redirect()->route('dashboard.eksekutif.kabkota'),
-                default => redirect()->route('dashboard'),
+            $default = match ($user->roles[0]['name']) {
+                'eksekutif-provinsi' => route('dashboard.eksekutif'),
+                'eksekutif-kabkota' => route('dashboard.eksekutif.kabkota'),
+                default => route('dashboard'),
             };
+
+            return redirect()->intended($default);
 
         }
 
@@ -102,9 +109,7 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect('/login');
     }
 }
-
-
-?>

@@ -186,6 +186,11 @@ class TteService
         return $handler?->judul($tte) ?? ($tte->nama_modul.' #'.$tte->id_refrensi);
     }
 
+    public function urlDetailUntuk(EtamTte $tte): ?string
+    {
+        return $this->handlerFor($tte->nama_modul)?->urlDetail($tte);
+    }
+
     /**
      * @return array{id: int, judul: string, ok: bool, kode: string, pesan: string}
      */

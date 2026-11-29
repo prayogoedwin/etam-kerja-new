@@ -131,6 +131,36 @@ trait ManagesPjk3Access
         return in_array($this->currentRoleName(), ['eksekutif-provinsi', 'super-admin', 'admin-provinsi'], true);
     }
 
+    protected function canAjukanKeKasi(): bool
+    {
+        if (in_array($this->currentRoleName(), ['super-admin', 'admin-provinsi'], true)) {
+            return true;
+        }
+
+        return $this->currentRoleName() === 'admin-bidang'
+            && in_array((string) Auth::user()?->kode_struktur, $this->kodeStrukturDisposisiSuket(), true);
+    }
+
+    protected function canAjukanKeKabid(): bool
+    {
+        if (in_array($this->currentRoleName(), ['super-admin', 'admin-provinsi'], true)) {
+            return true;
+        }
+
+        return $this->currentRoleName() === 'kepala-seksi'
+            && in_array((string) Auth::user()?->kode_struktur, ['21', '22'], true);
+    }
+
+    protected function canAccKabidSuket(): bool
+    {
+        if (in_array($this->currentRoleName(), ['super-admin', 'admin-provinsi'], true)) {
+            return true;
+        }
+
+        return $this->currentRoleName() === 'kepala-bidang'
+            && $this->kodeStrukturDiBidangDua((string) Auth::user()?->kode_struktur);
+    }
+
     protected function kodeStrukturDiBidangDua(string $kode): bool
     {
         return $kode === '2' || str_starts_with($kode, '2');

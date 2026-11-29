@@ -15,6 +15,7 @@ use App\Models\BLK\EtamBlkPelatihanSyarat;
 use App\Models\UserPencari;
 use App\Models\UserPenyedia;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -133,6 +134,65 @@ class PelatihanController extends Controller
         $canManage = $this->canCreatePelatihan();
 
         return view('backend.blk.pelatihan.index', compact('canManage', 'role'));
+    }
+
+    public function exportExcel()
+    {
+        if (! $this->canCreatePelatihan()) {
+            abort(403);
+        }
+
+        $query = EtamBlkPelatihan::query()
+            ->with(['blk:id,nama_lembaga'])
+            ->orderByDesc('id');
+
+        $blkIds = $this->accessibleBlkIds();
+        if ($blkIds !== null) {
+            $query->whereIn('blk_id', $blkIds);
+        }
+
+        $rows = $query->get();
+        $filename = 'pelatihan-blk-'.now()->format('Ymd-His').'.xls';
+        $headers = [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ];
+
+        $untukLabels = EtamBlkPelatihan::untukLabels();
+        $statusLabels = EtamBlkPelatihan::statusLabels();
+        $tipeLabels = EtamBlkPelatihan::tipeLabels();
+
+        $callback = function () use ($rows, $untukLabels, $statusLabels, $tipeLabels) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, [
+                'No',
+                'Nama Pelatihan',
+                'BLK',
+                'Untuk',
+                'Tipe',
+                'Pendaftaran',
+                'Pelaksanaan',
+                'Status',
+            ], ';');
+
+            foreach ($rows as $index => $row) {
+                fputcsv($handle, [
+                    $index + 1,
+                    $row->nama_pelatihan ?? '',
+                    $row->blk->nama_lembaga ?? '',
+                    $untukLabels[(int) $row->pelatihan_untuk] ?? '',
+                    $tipeLabels[(int) $row->tipe_pelatihan] ?? '',
+                    $this->formatPeriode($row->tanggal_pendaftaran, $row->tanggal_pendaftaran_selesai),
+                    $this->formatPeriode($row->tanggal_pelaksanaan, $row->tanggal_pelaksanaan_selesai),
+                    $statusLabels[(int) $row->status] ?? '',
+                ], ';');
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
     }
 
     public function create()
@@ -484,7 +544,7 @@ class PelatihanController extends Controller
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, EtamBlk>
+     * @return Collection<int, EtamBlk>
      */
     private function blkOptions()
     {
@@ -498,7 +558,7 @@ class PelatihanController extends Controller
     }
 
     /**
-     * @return array{0: \Illuminate\Support\Collection<int, EtamBlkForm>, 1: \Illuminate\Support\Collection<int, EtamBlkForm>, 2: \Illuminate\Support\Collection<int, EtamBlkForm>}
+     * @return array{0: Collection<int, EtamBlkForm>, 1: Collection<int, EtamBlkForm>, 2: Collection<int, EtamBlkForm>}
      */
     private function formTemplates(): array
     {
@@ -583,7 +643,7 @@ class PelatihanController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, mixed>  $rows
+     * @param  Collection<int, mixed>  $rows
      * @return array{0: array<int, int>, 1: array<int, int>, 2: array<int, int>, 3: array<int, int>}
      */
     private function mapPesertaState($rows, string $jawabanKey): array

@@ -133,6 +133,17 @@
                             </button>
 
                             <div class="mb-4">
+                                @if ($form->id)
+                                    @if ($jenis === 'cbt')
+                                        <a href="{{ route('blk.form.pdf', [$jenis, $form->id]) }}"
+                                            class="btn btn-outline-danger" target="_blank">PDF tanpa kunci</a>
+                                        <a href="{{ route('blk.form.pdf', [$jenis, $form->id, 'dengan_kunci' => 1]) }}"
+                                            class="btn btn-danger" target="_blank">PDF dengan kunci</a>
+                                    @else
+                                        <a href="{{ route('blk.form.pdf', [$jenis, $form->id]) }}"
+                                            class="btn btn-outline-danger" target="_blank">Download PDF</a>
+                                    @endif
+                                @endif
                                 <button type="submit" class="btn btn-primary">Simpan Template</button>
                                 <a href="{{ route('blk.form.index', $jenis) }}" class="btn btn-secondary">Kembali</a>
                             </div>
