@@ -87,7 +87,9 @@ class HiPpApprovalIntegrationTest extends TestCase
     public function test_kabid_dashboard_and_menu_lead_to_application_list(): void
     {
         $this->actingAs($this->kabid)->get(route('dashboard'))
-            ->assertRedirect(route('hi.pp.kabid.index'));
+            ->assertOk()
+            ->assertViewIs('backend.dashboard.index_kepalabidanghi')
+            ->assertSee('Dashboard Bidang Hubungan Industrial dan Jamsostek');
         $this->actingAs($this->kabid)->get(route('hi.pp.kabid.index'))
             ->assertOk()->assertSee('Daftar Pengajuan')->assertSee('Ajuan PP')
             ->assertSee('box-layout container background-green');

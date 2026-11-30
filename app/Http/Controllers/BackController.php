@@ -31,9 +31,33 @@ class BackController extends Controller
         // dd(Auth::user()->roles[0]['name']);
         // dd(Auth::user()->kode_struktur);
 
-        // Kepala bidang HI langsung menuju daftar pengajuan yang perlu ditinjau.
-        if (Auth::user()->roles[0]['name'] == 'kepala-bidang' && (string) Auth::user()->kode_struktur === '4') {
-            return redirect()->route('hi.pp.kabid.index');
+        // Kepala Bidang HI (Seksi Syarat Kerja PP & PKB).
+        if (Auth::user()->roles[0]['name'] === 'kepala-bidang'
+            && (string) Auth::user()->kode_struktur === '4') {
+            $base = EtamHiPpAjuan::query()
+                ->where(function ($query) {
+                    $query->where(function ($pending) {
+                        $pending->where('verifikasi_admin', 1)->where('verifikasi_kasi', 1);
+                    })->orWhere(function ($completed) {
+                        $completed->where('verifikasi_admin', 8)->where('verifikasi_kasi', 8);
+                    });
+                })
+                ->whereIn('verifikasi_kabid', [0, 1, 2, 8]);
+
+            $stats = [
+                'total' => (clone $base)->count(),
+                'menunggu' => (clone $base)->where('verifikasi_kabid', 0)->count(),
+                'acc' => (clone $base)->where('verifikasi_kabid', 1)->count(),
+                'revisi' => (clone $base)->where('verifikasi_kabid', 2)->count(),
+                'selesai' => (clone $base)->where('verifikasi_kabid', 8)->count(),
+            ];
+            $terbaru = (clone $base)
+                ->with(['jenisAjuan:id,nama', 'perusahaan.penyedia'])
+                ->orderByDesc('id')
+                ->limit(5)
+                ->get();
+
+            return view('backend.dashboard.index_kepalabidanghi', compact('stats', 'terbaru'));
         }
 
         $lowonganHariIni = Lowongan::where('status_id', 1)->whereDate('created_at', now())->count();
