@@ -80,7 +80,7 @@ class AdminPjk3Controller extends Controller
                 'Email',
                 'Tanggal Ajuan',
                 'Status',
-                'Masa Berlaku',
+                'Masa Berlaku SKP Perusahaan',
                 'Keterangan Aktif',
             ], ';');
 
@@ -140,7 +140,7 @@ class AdminPjk3Controller extends Controller
             'masa_berlaku' => 'required_if:status,acc|nullable|date|after_or_equal:today',
         ], [
             'alasan.required_if' => 'Alasan wajib diisi untuk revisi atau tolak.',
-            'masa_berlaku.required_if' => 'Masa berlaku wajib diisi jika ACC.',
+            'masa_berlaku.required_if' => 'Masa berlaku SKP Perusahaan wajib diisi jika ACC.',
         ]);
 
         if ($validator->fails()) {

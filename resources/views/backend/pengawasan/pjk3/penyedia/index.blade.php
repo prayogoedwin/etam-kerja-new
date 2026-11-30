@@ -52,7 +52,7 @@
                                                 <th>No</th>
                                                 <th>Tanggal Ajuan</th>
                                                 <th>Status</th>
-                                                <th>Masa Berlaku</th>
+                                                <th>Masa Berlaku SKP Perusahaan</th>
                                                 <th>Alasan</th>
                                                 <th>Aksi</th>
                                             </tr>

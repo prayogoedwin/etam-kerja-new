@@ -84,7 +84,7 @@ class EtamPjk3Ajuan extends Model
     public function statusLabel(): string
     {
         if ($this->isExpired()) {
-            return 'Masa berlaku habis';
+            return 'Masa berlaku SKP Perusahaan habis';
         }
 
         return self::statusLabels()[(int) $this->status_verifikasi] ?? '-';

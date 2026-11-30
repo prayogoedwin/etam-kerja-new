@@ -49,7 +49,7 @@
                                     </div>
                                 </div>
                                 <div class="mb-3" id="row-masa" style="display:none;">
-                                    <label class="form-label">Masa berlaku <span class="text-danger">*</span></label>
+                                    <label class="form-label">Masa berlaku SKP Perusahaan <span class="text-danger">*</span></label>
                                     <input type="date" class="form-control" name="masa_berlaku">
                                 </div>
                                 <div class="mb-3" id="row-alasan">

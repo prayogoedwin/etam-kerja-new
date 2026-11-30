@@ -4,7 +4,7 @@
             {{ $ajuan->profilPenyedia->name ?? ($ajuan->penyedia->name ?? '-') }}</p>
         <p><strong>Tanggal ajuan:</strong> {{ optional($ajuan->tanggal_ajuan)->format('d-m-Y') }}</p>
         <p><strong>Status:</strong> {{ $ajuan->statusLabel() }}</p>
-        <p><strong>Masa berlaku:</strong> {{ optional($ajuan->masa_berlaku)->format('d-m-Y') ?? '-' }}</p>
+        <p><strong>Masa berlaku SKP Perusahaan:</strong> {{ optional($ajuan->masa_berlaku)->format('d-m-Y') ?? '-' }}</p>
         <p><strong>Alasan/Keterangan:</strong> {{ $ajuan->alasan ?: '-' }}</p>
     </div>
 </div>
