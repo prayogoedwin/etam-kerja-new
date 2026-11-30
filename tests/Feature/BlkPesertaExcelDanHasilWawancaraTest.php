@@ -8,11 +8,14 @@ use App\Models\BLK\EtamBlkFormPertanyaan;
 use App\Models\BLK\EtamBlkPelatihan;
 use App\Models\BLK\EtamBlkPelatihanJawaban;
 use App\Models\BLK\EtamBlkPelatihanPeserta;
+use App\Models\EtamTte;
 use App\Models\User;
 use App\Models\UserPencari;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
+use ZipArchive;
 
 class BlkPesertaExcelDanHasilWawancaraTest extends TestCase
 {
@@ -52,6 +55,72 @@ class BlkPesertaExcelDanHasilWawancaraTest extends TestCase
         $isiLulus = $filterLulus->streamedContent();
         $this->assertStringContainsString($lulus->name, $isiLulus);
         $this->assertStringNotContainsString($menunggu->name, $isiLulus);
+    }
+
+    public function test_download_zip_berisi_excel_sertifikat_dan_kompetensi(): void
+    {
+        [$admin, $pelatihan, $lulus, $menunggu] = $this->siapkanPesertaDenganStatus();
+
+        Storage::fake('local');
+        $pathSk = 'tte/after/blk/'.$lulus->id.'/sertifikat_tte_'.$lulus->id.'.pdf';
+        $pathKompetensi = 'tte/after/blk/'.$lulus->id.'/uji_kompetensi_tte_'.$lulus->id.'.pdf';
+        Storage::disk('local')->put($pathSk, '%PDF-1.4 SERTIFIKAT');
+        Storage::disk('local')->put($pathKompetensi, '%PDF-1.4 KOMPETENSI');
+
+        EtamTte::create([
+            'nama_modul' => 'blk',
+            'nama_table' => 'etam_blk_pelatihan_peserta',
+            'id_refrensi' => $lulus->id,
+            'kolom_status_refrensi' => 'status_ttd',
+            'kode_dokumen' => EtamBlkPelatihanPeserta::TTE_DOK_SERTIFIKAT,
+            'path_file_after' => $pathSk,
+            'token_verifikasi' => str_repeat('b', 40),
+            'status' => EtamTte::STATUS_BERHASIL,
+        ]);
+        EtamTte::create([
+            'nama_modul' => 'blk',
+            'nama_table' => 'etam_blk_pelatihan_peserta',
+            'id_refrensi' => $lulus->id,
+            'kolom_status_refrensi' => 'status_ttd',
+            'kode_dokumen' => EtamBlkPelatihanPeserta::TTE_DOK_KOMPETENSI,
+            'path_file_after' => $pathKompetensi,
+            'token_verifikasi' => str_repeat('c', 40),
+            'status' => EtamTte::STATUS_BERHASIL,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('blk.pelatihan.peserta', $pelatihan->id))
+            ->assertOk()
+            ->assertSee('Download Excel + File (ZIP)');
+
+        $response = $this->actingAs($admin)
+            ->get(route('blk.pelatihan.peserta.export-zip', [
+                'id' => $pelatihan->id,
+                'filter_status' => EtamBlkPelatihanPeserta::STATUS_LULUS,
+            ]))
+            ->assertOk()
+            ->assertDownload();
+
+        $zipPath = $response->baseResponse->getFile()->getPathname();
+        $this->assertFileExists($zipPath);
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($zipPath) === true);
+        $this->assertNotFalse($zip->locateName('data-peserta.xls'));
+
+        $excel = $zip->getFromName('data-peserta.xls');
+        $this->assertIsString($excel);
+        $this->assertStringContainsString($lulus->name, $excel);
+        $this->assertStringNotContainsString($menunggu->name, $excel);
+
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = $zip->getNameIndex($i);
+        }
+        $this->assertTrue(collect($names)->contains(fn ($n) => str_contains((string) $n, 'sertifikat_')));
+        $this->assertTrue(collect($names)->contains(fn ($n) => str_contains((string) $n, 'kompetensi_')));
+
+        $zip->close();
     }
 
     public function test_hasil_wawancara_tampil_di_tabel_dan_form(): void

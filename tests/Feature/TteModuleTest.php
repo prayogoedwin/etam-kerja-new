@@ -474,6 +474,55 @@ class TteModuleTest extends TestCase
         $this->assertTrue($filtered->every(fn ($row) => ($row['modul'] ?? '') === 'blk'));
     }
 
+    public function test_antrean_menunggu_dan_sudah_urut_id_desc(): void
+    {
+        $admin = $this->makeUser('super-admin');
+
+        $lama = EtamTte::create([
+            'nama_modul' => 'hi_pp',
+            'nama_table' => 'etam_hi_pp_ajuan',
+            'id_refrensi' => 910001,
+            'kolom_status_refrensi' => 'status',
+            'judul' => 'TTE Lama Order',
+            'token_verifikasi' => str_repeat('d', 40),
+            'status' => EtamTte::STATUS_MENUNGGU,
+        ]);
+        $baru = EtamTte::create([
+            'nama_modul' => 'hi_pp',
+            'nama_table' => 'etam_hi_pp_ajuan',
+            'id_refrensi' => 910002,
+            'kolom_status_refrensi' => 'status',
+            'judul' => 'TTE Baru Order',
+            'token_verifikasi' => str_repeat('e', 40),
+            'status' => EtamTte::STATUS_MENUNGGU,
+        ]);
+
+        $menunggu = collect($this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('tte.menunggu'))
+            ->json('data'));
+
+        $posisiBaru = $menunggu->search(fn ($row) => (int) ($row['id'] ?? 0) === (int) $baru->id);
+        $posisiLama = $menunggu->search(fn ($row) => (int) ($row['id'] ?? 0) === (int) $lama->id);
+        $this->assertNotFalse($posisiBaru);
+        $this->assertNotFalse($posisiLama);
+        $this->assertLessThan($posisiLama, $posisiBaru);
+
+        $lama->update(['status' => EtamTte::STATUS_BERHASIL]);
+        $baru->update(['status' => EtamTte::STATUS_BERHASIL]);
+
+        $sudah = collect($this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('tte.sudah'))
+            ->json('data'));
+
+        $posisiBaruSudah = $sudah->search(fn ($row) => (int) ($row['id'] ?? 0) === (int) $baru->id);
+        $posisiLamaSudah = $sudah->search(fn ($row) => (int) ($row['id'] ?? 0) === (int) $lama->id);
+        $this->assertNotFalse($posisiBaruSudah);
+        $this->assertNotFalse($posisiLamaSudah);
+        $this->assertLessThan($posisiLamaSudah, $posisiBaruSudah);
+    }
+
     public function test_penyedia_mengunduh_sk_dari_dokumen_tte_sukses(): void
     {
         $penyedia = $this->makeUser('penyedia-kerja');

@@ -212,7 +212,7 @@ class BlkSertifikatKelulusanService
             : 'uji_kompetensi_tte_'.$peserta->id.'.pdf';
     }
 
-    private function pathBerkasTte(EtamBlkPelatihanPeserta $peserta, string $kode): ?string
+    public function pathBerkasTte(EtamBlkPelatihanPeserta $peserta, string $kode, bool $allowBefore = false): ?string
     {
         $path = EtamTte::query()
             ->where('nama_modul', 'blk')
@@ -232,6 +232,26 @@ class BlkSertifikatKelulusanService
         ] as $legacy) {
             if (Storage::disk('local')->exists($legacy)) {
                 return $legacy;
+            }
+        }
+
+        if ($allowBefore) {
+            $before = EtamTte::query()
+                ->where('nama_modul', 'blk')
+                ->where('id_refrensi', $peserta->id)
+                ->where('kode_dokumen', $kode)
+                ->whereNotNull('path_file_before')
+                ->where('path_file_before', '!=', '')
+                ->orderByDesc('id')
+                ->value('path_file_before');
+
+            if (is_string($before) && $before !== '' && Storage::disk('local')->exists($before)) {
+                return $before;
+            }
+
+            $beforePath = $this->pathDokumenTte($peserta->id, $kode, false);
+            if (Storage::disk('local')->exists($beforePath)) {
+                return $beforePath;
             }
         }
 

@@ -173,6 +173,7 @@
                         d.filter_modul = $('#filter_modul').val();
                     }
                 },
+                order: [],
                 autoWidth: false,
                 columns: columns,
                 drawCallback: function() {

@@ -181,6 +181,9 @@ class TteController extends Controller
             $this->tte->applyFilterModul($query, $filterModul);
 
             return DataTables::of($query)
+                ->order(function ($query) {
+                    $query->orderByDesc('id');
+                })
                 ->addIndexColumn()
                 ->addColumn('checkbox', function (EtamTte $row) use ($waiting) {
                     if (! $waiting) {

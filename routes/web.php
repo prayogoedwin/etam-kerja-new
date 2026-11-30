@@ -547,6 +547,7 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
             Route::delete('/pelatihan/{id}', [PelatihanController::class, 'destroy'])->name('blk.pelatihan.destroy');
             Route::get('/pelatihan/{id}/peserta', [PesertaController::class, 'index'])->name('blk.pelatihan.peserta');
             Route::get('/pelatihan/{id}/peserta/export', [PesertaController::class, 'exportExcel'])->name('blk.pelatihan.peserta.export');
+            Route::get('/pelatihan/{id}/peserta/export-zip', [PesertaController::class, 'exportZip'])->name('blk.pelatihan.peserta.export-zip');
             Route::post('/pelatihan/{id}/peserta/ajukan-ttd', [PesertaController::class, 'ajukanTtdMassal'])->name('blk.pelatihan.peserta.ajukan-ttd.massal');
             Route::get('/pelatihan/{id}/peserta/{pesertaId}', [PesertaController::class, 'show'])->name('blk.pelatihan.peserta.show');
             Route::put('/pelatihan/{id}/peserta/{pesertaId}/status', [PesertaController::class, 'updateStatus'])->name('blk.pelatihan.peserta.status');

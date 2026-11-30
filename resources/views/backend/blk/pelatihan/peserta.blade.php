@@ -85,6 +85,7 @@
                                     <div class="col-md-9 text-md-end mt-2 mt-md-0">
                                         <a href="#" id="btn-export-excel" class="btn btn-success btn-sm">Download Excel</a>
                                         @if ($isPencari)
+                                            <a href="#" id="btn-export-zip" class="btn btn-outline-success btn-sm">Download Excel + File (ZIP)</a>
                                             <button type="button" id="btn-ajukan-terpilih" class="btn btn-primary btn-sm">Ajukan TTD terpilih</button>
                                             <button type="button" id="btn-ajukan-semua" class="btn btn-outline-primary btn-sm">Ajukan semua yang menunggu</button>
                                         @endif
@@ -231,14 +232,23 @@
                 table.ajax.reload();
             });
 
-            $('#btn-export-excel').on('click', function(e) {
-                e.preventDefault();
+            function exportWithStatus(baseUrl) {
                 var status = $('#filter_status').val();
-                var url = '{{ route('blk.pelatihan.peserta.export', $pelatihan->id) }}';
+                var url = baseUrl;
                 if (status !== '') {
                     url += (url.indexOf('?') === -1 ? '?' : '&') + 'filter_status=' + encodeURIComponent(status);
                 }
                 window.location.href = url;
+            }
+
+            $('#btn-export-excel').on('click', function(e) {
+                e.preventDefault();
+                exportWithStatus('{{ route('blk.pelatihan.peserta.export', $pelatihan->id) }}');
+            });
+
+            $('#btn-export-zip').on('click', function(e) {
+                e.preventDefault();
+                exportWithStatus('{{ route('blk.pelatihan.peserta.export-zip', $pelatihan->id) }}');
             });
 
             $(document).on('click', '.btn-status-peserta', function() {

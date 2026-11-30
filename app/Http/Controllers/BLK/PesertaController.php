@@ -18,9 +18,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Yajra\DataTables\Facades\DataTables;
+use ZipArchive;
 
 class PesertaController extends Controller
 {
@@ -110,7 +115,7 @@ class PesertaController extends Controller
         return view('backend.blk.pelatihan.peserta', compact('pelatihan', 'statusLabels', 'isPencari'));
     }
 
-    public function exportExcel(Request $request, string $pelatihanId)
+    public function exportExcel(Request $request, string $pelatihanId): StreamedResponse
     {
         if (! $this->canCreatePelatihan()) {
             abort(403);
@@ -122,61 +127,79 @@ class PesertaController extends Controller
         }
 
         $isPencari = (int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENCARI;
-        $query = $isPencari
-            ? EtamBlkPelatihanPeserta::query()->where('blk_pelatihan_id', $pelatihan->id)
-            : EtamBlkPelatihanPesertaPerusahaan::query()->where('blk_pelatihan_id', $pelatihan->id);
-        $this->applyStatusFilter($query, $request);
-        $rows = $query->orderBy('name')->get();
+        $rows = $this->pesertaExportRows($pelatihan, $request);
+        $filename = $this->pesertaExportBasename($pelatihan, $request).'.xls';
+        $excelContent = $this->buildPesertaExcelContent($rows, $isPencari);
 
-        $statusFilter = $request->filled('filter_status') && $request->input('filter_status') !== ''
-            ? (EtamBlkPelatihanPeserta::statusLabels()[(int) $request->input('filter_status')] ?? 'filter')
-            : 'semua';
-        $slug = preg_replace('/[^a-z0-9]+/i', '-', strtolower((string) $pelatihan->nama_pelatihan)) ?: 'pelatihan';
-        $filename = 'peserta-'.$slug.'-'.$statusFilter.'-'.now()->format('Ymd-His').'.xls';
-
-        $headers = [
+        return response()->streamDownload(function () use ($excelContent) {
+            echo $excelContent;
+        }, $filename, [
             'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-        ];
+        ]);
+    }
 
-        $identitasHeader = $isPencari ? 'NIK' : 'NIB';
-        $hasilLabels = EtamBlkPelatihanPeserta::hasilWawancaraLabels();
-        $statusLabels = EtamBlkPelatihanPeserta::statusLabels();
+    public function exportZip(Request $request, string $pelatihanId, BlkSertifikatKelulusanService $sertifikatService): BinaryFileResponse
+    {
+        if (! $this->canCreatePelatihan()) {
+            abort(403);
+        }
 
-        $callback = function () use ($rows, $isPencari, $identitasHeader, $hasilLabels, $statusLabels) {
-            $handle = fopen('php://output', 'w');
-            fwrite($handle, "\xEF\xBB\xBF");
+        $pelatihan = EtamBlkPelatihan::findOrFail($pelatihanId);
+        if (! $this->canAccessBlk((int) $pelatihan->blk_id)) {
+            abort(403);
+        }
 
-            $header = ['No', 'Nama', $identitasHeader, 'Email', 'HP', 'Status', 'Hasil Wawancara'];
-            if ($isPencari) {
-                $header[] = 'Status TTD';
-                $header[] = 'Nomor Sertifikat';
-            }
-            $header[] = 'Alasan Status';
-            fputcsv($handle, $header, ';');
+        abort_unless((int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENCARI, 404);
+        abort_unless(class_exists(ZipArchive::class), 500, 'Ekstensi ZipArchive tidak tersedia.');
 
-            foreach ($rows as $index => $row) {
-                $line = [
-                    $index + 1,
-                    $row->name ?? '',
-                    $isPencari ? ($row->ktp ?? '') : ($row->nib ?? ''),
-                    $row->email ?? '',
-                    $row->hp ?? '',
-                    $statusLabels[(int) $row->status_pendaftaran] ?? '',
-                    $hasilLabels[$row->hasil_wawancara] ?? ($row->hasil_wawancara ? (string) $row->hasil_wawancara : ''),
-                ];
-                if ($isPencari) {
-                    $line[] = EtamBlkPelatihanPeserta::statusTtdLabels()[(int) $row->status_ttd] ?? '';
-                    $line[] = $row->nomor_sertifikat ?? '';
+        /** @var Collection<int, EtamBlkPelatihanPeserta> $rows */
+        $rows = $this->pesertaExportRows($pelatihan, $request);
+        $excelContent = $this->buildPesertaExcelContent($rows, true);
+        $basename = $this->pesertaExportBasename($pelatihan, $request);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'blkpesertazip');
+        $zip = new ZipArchive;
+        abort_unless($zip->open($tmp, ZipArchive::OVERWRITE) === true, 500, 'Gagal membuat ZIP.');
+
+        $zip->addFromString('data-peserta.xls', $excelContent);
+
+        $disk = Storage::disk('local');
+        $missing = [];
+
+        foreach ($rows as $row) {
+            $folder = 'files/'.$row->id.'-'.Str::slug((string) ($row->name ?: 'peserta'));
+            $dokumen = [
+                EtamBlkPelatihanPeserta::TTE_DOK_SERTIFIKAT => 'sertifikat',
+                EtamBlkPelatihanPeserta::TTE_DOK_KOMPETENSI => 'kompetensi',
+            ];
+
+            foreach ($dokumen as $kode => $label) {
+                $path = $sertifikatService->pathBerkasTte($row, $kode, true);
+                if ($path === null) {
+                    if ((int) $row->status_pendaftaran === EtamBlkPelatihanPeserta::STATUS_LULUS) {
+                        $missing[] = $row->name.' ('.$label.')';
+                    }
+
+                    continue;
                 }
-                $line[] = $row->alasan_status ?? '';
-                fputcsv($handle, $line, ';');
+
+                $namaBerkas = $sertifikatService->namaBerkasUnduh($row, $kode, $path);
+                $zip->addFile($disk->path($path), $folder.'/'.$label.'_'.$namaBerkas);
             }
+        }
 
-            fclose($handle);
-        };
+        if ($missing !== []) {
+            $zip->addFromString(
+                'berkas-belum-tersedia.txt',
+                "Berkas SK/kompetensi belum tersedia untuk:\n- ".implode("\n- ", $missing)."\n"
+            );
+        }
 
-        return response()->stream($callback, 200, $headers);
+        $zip->close();
+
+        return response()->download($tmp, $basename.'.zip', [
+            'Content-Type' => 'application/zip',
+        ])->deleteFileAfterSend(true);
     }
 
     public function updateStatus(Request $request, string $pelatihanId, string $pesertaId)
@@ -713,6 +736,75 @@ class PesertaController extends Controller
             3 => 'Magang Mandiri',
             4 => 'Magang Pemerintah',
         ];
+    }
+
+    /**
+     * @return Collection<int, EtamBlkPelatihanPeserta|EtamBlkPelatihanPesertaPerusahaan>
+     */
+    private function pesertaExportRows(EtamBlkPelatihan $pelatihan, Request $request): Collection
+    {
+        $isPencari = (int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENCARI;
+        $query = $isPencari
+            ? EtamBlkPelatihanPeserta::query()->where('blk_pelatihan_id', $pelatihan->id)
+            : EtamBlkPelatihanPesertaPerusahaan::query()->where('blk_pelatihan_id', $pelatihan->id);
+        $this->applyStatusFilter($query, $request);
+
+        return $query->orderBy('name')->get();
+    }
+
+    private function pesertaExportBasename(EtamBlkPelatihan $pelatihan, Request $request): string
+    {
+        $statusFilter = $request->filled('filter_status') && $request->input('filter_status') !== ''
+            ? (EtamBlkPelatihanPeserta::statusLabels()[(int) $request->input('filter_status')] ?? 'filter')
+            : 'semua';
+        $slug = preg_replace('/[^a-z0-9]+/i', '-', strtolower((string) $pelatihan->nama_pelatihan)) ?: 'pelatihan';
+
+        return 'peserta-'.$slug.'-'.$statusFilter.'-'.now()->format('Ymd-His');
+    }
+
+    /**
+     * @param  Collection<int, EtamBlkPelatihanPeserta|EtamBlkPelatihanPesertaPerusahaan>  $rows
+     */
+    private function buildPesertaExcelContent(Collection $rows, bool $isPencari): string
+    {
+        $identitasHeader = $isPencari ? 'NIK' : 'NIB';
+        $hasilLabels = EtamBlkPelatihanPeserta::hasilWawancaraLabels();
+        $statusLabels = EtamBlkPelatihanPeserta::statusLabels();
+
+        $handle = fopen('php://temp', 'r+');
+        fwrite($handle, "\xEF\xBB\xBF");
+
+        $header = ['No', 'Nama', $identitasHeader, 'Email', 'HP', 'Status', 'Hasil Wawancara'];
+        if ($isPencari) {
+            $header[] = 'Status TTD';
+            $header[] = 'Nomor Sertifikat';
+        }
+        $header[] = 'Alasan Status';
+        fputcsv($handle, $header, ';');
+
+        foreach ($rows as $index => $row) {
+            $line = [
+                $index + 1,
+                $row->name ?? '',
+                $isPencari ? ($row->ktp ?? '') : ($row->nib ?? ''),
+                $row->email ?? '',
+                $row->hp ?? '',
+                $statusLabels[(int) $row->status_pendaftaran] ?? '',
+                $hasilLabels[$row->hasil_wawancara] ?? ($row->hasil_wawancara ? (string) $row->hasil_wawancara : ''),
+            ];
+            if ($isPencari) {
+                $line[] = EtamBlkPelatihanPeserta::statusTtdLabels()[(int) $row->status_ttd] ?? '';
+                $line[] = $row->nomor_sertifikat ?? '';
+            }
+            $line[] = $row->alasan_status ?? '';
+            fputcsv($handle, $line, ';');
+        }
+
+        rewind($handle);
+        $content = stream_get_contents($handle) ?: '';
+        fclose($handle);
+
+        return $content;
     }
 
     private function applyStatusFilter(Builder $query, Request $request): void
