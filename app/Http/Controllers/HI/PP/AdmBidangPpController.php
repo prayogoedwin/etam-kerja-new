@@ -779,13 +779,14 @@ class AdmBidangPpController extends Controller
                     'dok_final_konsep_pp' => $path,
                     'verifikasi_admin' => 8,
                     'verifikasi_kasi' => 8,
+                    'verifikasi_kabid' => 8,
                 ]);
             }
 
             PpLogService::log(
                 $ajuan->id,
                 EtamHiPpLog::ACTION_UPLOAD_FINAL_PP,
-                'Admin Bidang mengunggah dokumen final konsep PP — Status selesai',
+                'Admin Bidang mengunggah dokumen final konsep PP — status Admin, Kasi, dan Kabid selesai',
                 [
                     'path' => $path,
                 ]

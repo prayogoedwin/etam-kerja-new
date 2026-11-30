@@ -28,7 +28,9 @@
                                         <td>{{ $ajuan->nomor ?? '-' }}</td>
                                         <td>{{ $ajuan->tanggal ? $ajuan->tanggal->format('d-m-Y') : '-' }}</td>
                                         <td>
-                                            @if ((int) $ajuan->verifikasi_kabid === 1)
+                                            @if ((int) $ajuan->verifikasi_admin === 8 && (int) $ajuan->verifikasi_kasi === 8 && $ajuan->dok_final_konsep_pp)
+                                                <span class="badge bg-primary">Selesai</span>
+                                            @elseif ((int) $ajuan->verifikasi_kabid === 1)
                                                 <span class="badge bg-success">ACC</span>
                                             @elseif ((int) $ajuan->verifikasi_kabid === 2)
                                                 <span class="badge bg-warning">Dikembalikan ke Kasi</span>

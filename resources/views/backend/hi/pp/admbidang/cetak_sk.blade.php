@@ -504,7 +504,7 @@
         <div class="label">Membaca</div>
         <div class="titik">:</div>
         <div class="isi">
-            Surat Permohonan Pengesahan Peraturan Perusahaan
+            Surat Permohonan Pengesahan Pembaharuan Peraturan Perusahaan
             {{ $ajuan->perusahaan->penyedia->name ?? '..........................' }}
             Nomor : {{ $ajuan->nomor ?? '..........................' }}
             Tanggal {{ $ajuan->tanggal ? tgl_indo($ajuan->tanggal) : '..........................' }}
@@ -518,7 +518,7 @@
             <ul>
                 <li><span class="huruf">a.</span> bahwa pembuatan Peraturan Perusahaan dimaksudkan sebagai upaya mewujudkan adanya kepastian hukum bagi Pekerja/Buruh dan pengusaha dalam pelaksanaan hubungan kerja di perusahaan;</li>
                 <li><span class="huruf">b.</span> bahwa pengaturan syarat-syarat kerja dimaksudkan untuk memperjelas hak dan kewajiban Pekerja/Buruh dan Pengusaha dengan tujuan untuk meningkatkan kegairahan dan ketenangan bekerja, meningkatkan kesejahteraan Pekerja/Buruh atau Serikat Pekerja/Serikat Buruh di perusahaan;</li>
-                <li><span class="huruf">c.</span> bahwa sehubungan dengan pertimbangan huruf a dan b, maka dipandang perlu mengesahkan Peraturan Perusahaan
+                <li><span class="huruf">c.</span> bahwa sehubungan dengan pertimbangan huruf a dan b, maka dipandang perlu mengesahkan Pembaharuan Peraturan Perusahaan
                     {{ $ajuan->perusahaan->penyedia->name ?? '..........................' }}
                     dengan keputusan Kepala Dinas Tenaga Kerja Dan Transmigrasi Provinsi Kalimantan Timur.</li>
             </ul>
@@ -530,14 +530,14 @@
       <div class="titik">:</div>
       <div class="isi">
         <ul>
-          <li class="angka"><span class="nomor">1.</span> Undang-Undang Nomor 13 Tahun 2003 tentang Ketenagakerjaan;</li>
-          <li class="angka"><span class="nomor">2.</span> Undang-Undang Nomor 23 Tahun 2014 tentang Pemerintahan Daerah jo Undang-Undang Nomor 9 Tahun 2015 tentang Perubahan Kedua Undang-Undang 23 Tahun 2014 tentang Pemerintahan Daerah;</li>
-          <li class="angka"><span class="nomor">3.</span> Peraturan Pemerintah Pengganti Undang-Undang Republik Indonesia Nomor 2 Tahun 2022 tentang Cipta Kerja;</li>
+          <li class="angka"><span class="nomor">1.</span> Undang-Undang Nomor 23 Tahun 2014 tentang Pemerintah Daerah jo Undang-Undang Nomor 9 Tahun 2015 tentang Perubahan Kedua Undang-Undang 23 Tahun 2014 tentang Pemerintahan Daerah;</li>
+          <li class="angka"><span class="nomor">2.</span> Undang-Undang Nomor 6 Tahun 2023 tentang Penetapan Peraturan Pemerintah Pengganti Undang-Undang Nomor 2 Tahun 2022 tentang Cipta Kerja;</li>
+          <li class="angka"><span class="nomor">3.</span> Undang-Undang Nomor 27 Tahun 2026 tentang Perlindungan Ketenagakerjaan;</li>
           <li class="angka"><span class="nomor">4.</span> Peraturan Pemerintah Nomor 35 Tahun 2021 Tentang Perjanjian Kerja Waktu Tertentu, Alih Daya, Waktu Kerja, Waktu Istirahat, dan Pemutusan Hubungan Kerja;</li>
           <li class="angka"><span class="nomor">5.</span> Peraturan Pemerintah Nomor 36 Tahun 2021 Tentang Pengupahan;</li>
           <li class="angka"><span class="nomor">6.</span> Peraturan Menteri Ketenagakerjaan RI Nomor : 28 Tahun 2014 tentang Tata Cara Pembuatan dan Pengesahan Peraturan Perusahaan serta Pembuatan dan Pendaftaran Perjanjian Kerja Bersama;</li>
-          <li class="angka"><span class="nomor">7.</span> Peraturan Daerah Provinsi Kalimantan Timur Nomor 1 Tahun 2021 Tentang Perubahan Atas Peraturan Daerah Nomor 9 Tahun 2016 Tentang Pembentukan dan Susunan Perangkat Daerah Provinsi Kalimantan Timur;</li>
-          <li class="angka"><span class="nomor">8.</span> Peraturan Gubernur Kalimantan Timur Nomor 58 Tahun 2016 Tentang Susunan Organisasi, Tugas, Fungsi dan Tata Kerja Dinas Tenaga Kerja dan Transmigrasi Provinsi Kalimantan Timur.</li>
+          <li class="angka"><span class="nomor">7.</span> Peraturan Daerah Provinsi Kalimantan Timur Nomor 2 Tahun 2023 Tentang Perubahan Kedua Atas Peraturan Daerah Nomor 9 Tahun 2016 Tentang Pembentukan dan Susunan Perangkat Daerah Provinsi Kalimantan Timur;</li>
+          <li class="angka"><span class="nomor">8.</span> Peraturan Gubernur Kalimantan Timur Nomor 43 Tahun 2023 Tentang Kedudukan, Susunan Organisasi, Tugas, Fungsi, Uraian Tugas dan Tata Kerja Perangkat Daerah;</li>
         </ul>
       </div>
     </div>
@@ -554,7 +554,7 @@
         <div class="nomor-diktum">Kesatu</div>
         <div class="titik">:</div>
         <div class="isi-diktum">
-            Mengesahkan Peraturan Perusahaan :
+            Mengesahkan Pembaharuan Peraturan Perusahaan :
             <table>
                 <tr>
                     <td class="label-perusahaan">Nama Perusahaan</td>
@@ -585,16 +585,16 @@
         <div class="nomor-diktum">Kedua</div>
         <div class="titik">:</div>
         <div class="isi-diktum">
-            Peraturan Perusahaan {{ $ajuan->perusahaan->penyedia->name ?? '..........................' }}
+            Pembaharuan Peraturan Perusahaan {{ $ajuan->perusahaan->penyedia->name ?? '..........................' }}
             yang disahkan sebagaimana dimaksud diktum KESATU mulai berlaku terhitung tanggal
             <strong>
                 {{ $tanggalMulai ? tgl_indo($tanggalMulai) : '..........................' }}
                 s/d
                 {{ $tanggalBerakhir ? tgl_indo($tanggalBerakhir) : '..........................' }}
-            </strong>
-            dan telah dimuat dalam Buku Registrasi Pengesahan Peraturan Perusahaan pada
+            </strong>;
+            {{-- dan telah dimuat dalam Buku Registrasi Pengesahan Peraturan Perusahaan pada
             Dinas Tenaga Kerja dan Transmigrasi Provinsi Kalimantan Timur
-            Nomor: {{ $ajuan->nomor ?? '..........................' }};
+            Nomor: {{ $ajuan->nomor ?? '..........................' }}; --}}
         </div>
     </div>
 
@@ -607,11 +607,18 @@
     <div class="diktum">
       <div class="nomor-diktum">Keempat</div>
       <div class="titik">:</div>
-      <div class="isi-diktum">Dalam hal terdapat ketentuan yang diatur dalam Peraturan Perusahaan sebagaimana dimaksud diktum KESATU bertentangan dengan peraturan perundang-undangan yang berlaku, maka ketentuan yang bertentangan tersebut batal demi hukum;</div>
+      <div class="isi-diktum">Dalam hal terdapat ketentuan yang diatur dalam Peraturan Perusahaan sebagaimana dimaksud diktum KESATU bertentangan dengan peraturan perundang-undangan yang berlaku, maka ketentuan yang bertentangan tersebut batal demi hukum.</div>
     </div>
 
     <div class="diktum">
       <div class="nomor-diktum">Kelima</div>
+      <div class="titik">:</div>
+      <div class="isi-diktum">Dengan ditetapkannya keputusan ini maka keputusan Kepala Dinas Tenaga Kerja Dan Transmigrasi Provinsi Kalimantan Timur Nomor : 500.15.12.1/7399/B.PHI&JAMSOSTEK/2024 Tanggal 10 Desember 2024 tentang Pengesahan Pembaharuan Peraturan Perusahaan {{ $ajuan->perusahaan->penyedia->name ?? '..........................' }} dicabut dan dinyatakan tidak berlaku.</div>
+      {{-- <div class="isi-diktum">Keputusan ini mulai berlaku sejak tanggal ditetapkan dan apabila kemudian ternyata terdapat kekeliruan dalam penetapannya, akan diperbaiki sebagaimana mestinya.</div> --}}
+    </div>
+
+    <div class="diktum">
+      <div class="nomor-diktum">Keenam</div>
       <div class="titik">:</div>
       <div class="isi-diktum">Keputusan ini mulai berlaku sejak tanggal ditetapkan dan apabila kemudian ternyata terdapat kekeliruan dalam penetapannya, akan diperbaiki sebagaimana mestinya.</div>
     </div>

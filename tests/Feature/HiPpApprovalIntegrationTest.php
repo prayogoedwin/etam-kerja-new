@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Tte\TteQueue;
 use App\Services\Tte\TteVerifikasi;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -107,6 +108,53 @@ class HiPpApprovalIntegrationTest extends TestCase
             ->assertOk()->assertViewHas('ajuans', fn ($ajuans) => $ajuans->pluck('id')->all() === range(21, 2));
         $this->actingAs($this->kabid)->get(route('hi.pp.kabid.index', ['page' => 2]))
             ->assertOk()->assertViewHas('ajuans', fn ($ajuans) => $ajuans->pluck('id')->all() === [1]);
+    }
+
+    public function test_final_pp_upload_above_two_mb_marks_kabid_status_completed_and_shows_sk_preview(): void
+    {
+        $id = $this->submitApplication();
+        DB::table('etam_hi_pp_ajuan')->where('id', $id)->update([
+            'verifikasi_admin' => 1,
+            'verifikasi_kasi' => 1,
+            'verifikasi_kabid' => 1,
+        ]);
+
+        Storage::fake('public');
+        $file = UploadedFile::fake()->createWithContent(
+            'final-konsep.pdf',
+            "%PDF-1.7\n".str_repeat('A', 3 * 1024 * 1024)
+        );
+        $response = $this->actingAs($this->admin)->postJson(
+            route('hi.pp.admbidang.submitFinalKonsep', $id),
+            ['dok_final_konsep_pp' => $file]
+        );
+        $response->assertOk()->assertJsonPath('status', true);
+        $ajuan = DB::table('etam_hi_pp_ajuan')->where('id', $id)->first();
+        self::assertSame(8, (int) $ajuan->verifikasi_admin);
+        self::assertSame(8, (int) $ajuan->verifikasi_kasi);
+        self::assertSame(8, (int) $ajuan->verifikasi_kabid);
+        Storage::disk('public')->assertExists($ajuan->dok_final_konsep_pp);
+
+        $adminDetail = $this->actingAs($this->admin)->get(route('hi.pp.admbidang.detail', $id));
+        $adminDetail->assertOk()->assertSee('Status Kabid:')->assertSee('Selesai');
+
+        $providerList = $this->actingAs($this->company)->get(route('hi.pp.penyedia.index'), ['X-Requested-With' => 'XMLHttpRequest']);
+        $providerList->assertOk()->assertSee('status_kabid')->assertSee('Selesai');
+
+        $path = 'tte/before/hi-pp/2026/11/'.$id.'/sk-'.$id.'-preview.pdf';
+        Storage::disk('local')->put($path, '%PDF-preview');
+        EtamTte::create([
+            'nama_modul' => 'hi_pp',
+            'nama_table' => 'etam_hi_pp_ajuan',
+            'id_refrensi' => $id,
+            'kode_dokumen' => 'suket_hi_pp',
+            'path_file_before' => $path,
+        ]);
+
+        $detail = $this->actingAs($this->kabid)->get(route('hi.pp.kabid.detail', $id));
+        $previewUrl = route('hi.pp.kabid.preview-sk', $id);
+        $detail->assertOk()->assertSee('Selesai')->assertSee($previewUrl, false);
+        $this->get($previewUrl)->assertOk()->assertHeader('Content-Type', 'application/pdf')->assertSee('%PDF-preview');
     }
 
     public function test_executive_can_view_application_detail_but_not_admin_actions(): void
@@ -510,6 +558,7 @@ class HiPpApprovalIntegrationTest extends TestCase
             $table->id();
             $table->string('nama_modul')->nullable();
             $table->string('nama_table')->nullable();
+            $table->string('kode_dokumen')->nullable();
             $table->integer('id_refrensi')->nullable();
             $table->integer('status')->nullable();
             $table->string('token_verifikasi')->nullable();

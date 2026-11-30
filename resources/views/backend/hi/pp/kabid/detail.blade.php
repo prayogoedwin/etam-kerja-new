@@ -14,9 +14,10 @@
                 </div>
                 <div class="card-body">
                     <div class="alert alert-info">
-                        <strong>Admin:</strong> ACC &nbsp;|&nbsp; <strong>Kasi:</strong> ACC &nbsp;|&nbsp;
+                        <strong>Admin:</strong> {{ $isSelesai ? 'Selesai' : 'ACC' }} &nbsp;|&nbsp;
+                        <strong>Kasi:</strong> {{ $isSelesai ? 'Selesai' : 'ACC' }} &nbsp;|&nbsp;
                         <strong>Kabid:</strong>
-                        {{ (int) $ajuan->verifikasi_kabid === 1 ? 'ACC' : ((int) $ajuan->verifikasi_kabid === 2 ? 'Dikembalikan ke Kasi' : 'Menunggu') }}
+                        {{ $isSelesai ? 'Selesai' : ((int) $ajuan->verifikasi_kabid === 1 ? 'ACC' : ((int) $ajuan->verifikasi_kabid === 2 ? 'Dikembalikan ke Kasi' : 'Menunggu')) }}
                     </div>
                     @if ((int) $ajuan->verifikasi_kabid === 2 && $ajuan->keterangan_revisi_kabid)
                         <div class="alert alert-warning"><strong>Catatan Kabid:</strong><br>{{ $ajuan->keterangan_revisi_kabid }}</div>
@@ -41,6 +42,18 @@
                         <tr><th>Pekerja Waktu Tertentu / Tidak Tertentu</th><td>{{ $ajuan->sistem_hub_kerja_tertentu ?? 0 }} / {{ $ajuan->sistem_hub_kerja_tidak_tertentu ?? 0 }}</td></tr>
                         <tr><th>Link googledrive dokumen</th><td>@include('backend.hi.pp._link-dokumen')</td></tr>
                     </table></div>
+                    @if ($hasSkPreview)
+                        <h6>Preview SK dari Admin Bidang</h6>
+                        <div class="mb-4">
+                            <iframe
+                                src="{{ route('hi.pp.kabid.preview-sk', $ajuan->id) }}"
+                                title="Preview dokumen SK"
+                                style="width: 100%; height: 720px; border: 1px solid #dee2e6; border-radius: .25rem;"
+                            ></iframe>
+                            <a class="btn btn-sm btn-outline-primary mt-2" target="_blank" rel="noopener noreferrer"
+                               href="{{ route('hi.pp.kabid.preview-sk', $ajuan->id) }}">Buka PDF di tab baru</a>
+                        </div>
+                    @endif
                     <h6>Dokumen Unggahan</h6>
                     <div class="table-responsive mb-4"><table class="table table-bordered">
                         <thead><tr><th>No</th><th>Syarat Dokumen</th><th>File</th></tr></thead>

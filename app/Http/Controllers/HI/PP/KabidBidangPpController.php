@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\HI\PP;
 
 use App\Http\Controllers\Controller;
+use App\Models\EtamTte;
 use App\Models\HI\PP\EtamHiPpAjuan;
 use App\Models\HI\PP\EtamHiPpLog;
 use App\Models\HI\PP\EtamHiPpSyaratdokumen;
 use App\Services\HI\PP\PpLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class KabidBidangPpController extends Controller
 {
@@ -26,9 +28,18 @@ class KabidBidangPpController extends Controller
 
     private function eligibleAjuan()
     {
-        return EtamHiPpAjuan::where('verifikasi_admin', 1)
-            ->where('verifikasi_kasi', 1)
-            ->whereIn('verifikasi_kabid', [0, 1, 2]);
+        return EtamHiPpAjuan::where(function ($query) {
+            $query->where(function ($pending) {
+                $pending->where('verifikasi_admin', 1)
+                    ->where('verifikasi_kasi', 1);
+            })->orWhere(function ($completed) {
+                $completed->where('verifikasi_admin', 8)
+                    ->where('verifikasi_kasi', 8)
+                    ->whereNotNull('dok_final_konsep_pp')
+                    ->where('dok_final_konsep_pp', '!=', '');
+            });
+        })
+            ->whereIn('verifikasi_kabid', [0, 1, 2, 8]);
     }
 
     public function index()
@@ -52,8 +63,46 @@ class KabidBidangPpController extends Controller
             ->findOrFail($id);
         $syaratDokumen = EtamHiPpSyaratdokumen::where('id', '!=', 8)->orderBy('id')->get();
         $uploadedDokumen = $ajuan->syaratDokumen->pluck('path_dokumen', 'syaratdokumen_id');
+        $tteSk = EtamTte::query()
+            ->where('nama_modul', 'hi_pp')
+            ->where('nama_table', 'etam_hi_pp_ajuan')
+            ->where('id_refrensi', $ajuan->id)
+            ->where('kode_dokumen', 'suket_hi_pp')
+            ->whereNotNull('path_file_before')
+            ->where('path_file_before', '!=', '')
+            ->orderByDesc('id')
+            ->first();
+        $hasSkPreview = $tteSk && Storage::disk('local')->exists($tteSk->path_file_before);
+        $isSelesai = (int) $ajuan->verifikasi_admin === 8
+            && (int) $ajuan->verifikasi_kasi === 8
+            && filled($ajuan->dok_final_konsep_pp);
 
-        return view('backend.hi.pp.kabid.detail', compact('ajuan', 'syaratDokumen', 'uploadedDokumen'));
+        return view('backend.hi.pp.kabid.detail', compact(
+            'ajuan', 'syaratDokumen', 'uploadedDokumen', 'hasSkPreview', 'isSelesai'
+        ));
+    }
+
+    public function previewSk($id)
+    {
+        $this->authorizeBidang();
+        $ajuan = $this->eligibleAjuan()->findOrFail($id);
+        $tte = EtamTte::query()
+            ->where('nama_modul', 'hi_pp')
+            ->where('nama_table', 'etam_hi_pp_ajuan')
+            ->where('id_refrensi', $ajuan->id)
+            ->where('kode_dokumen', 'suket_hi_pp')
+            ->whereNotNull('path_file_before')
+            ->where('path_file_before', '!=', '')
+            ->orderByDesc('id')
+            ->firstOrFail();
+
+        abort_unless(Storage::disk('local')->exists($tte->path_file_before), 404);
+
+        return response(Storage::disk('local')->get($tte->path_file_before), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.basename($tte->path_file_before).'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function formVerifikasi($id)

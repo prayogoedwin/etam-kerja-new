@@ -423,6 +423,7 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
         Route::middleware(CheckUserRole::class.':super-admin,admin-provinsi,kepala-bidang')->prefix('data-pp-kabid')->name('hi.pp.kabid.')->group(function () {
             Route::get('/', [KabidBidangPpController::class, 'index'])->name('index');
             Route::get('/detail/{id}', [KabidBidangPpController::class, 'detail'])->name('detail');
+            Route::get('/detail/{id}/preview-sk', [KabidBidangPpController::class, 'previewSk'])->name('preview-sk');
             Route::get('/verifikasi/{id}', [KabidBidangPpController::class, 'formVerifikasi'])->name('verifikasi');
             Route::post('/verifikasi/{id}', [KabidBidangPpController::class, 'submitVerifikasi'])->name('verifikasi.submit');
         });

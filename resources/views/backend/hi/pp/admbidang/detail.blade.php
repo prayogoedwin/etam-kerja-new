@@ -57,6 +57,8 @@
                                     <strong>Status Kabid:</strong>
                                     @if ($ajuan->verifikasi_kabid === null)
                                         <span class="badge bg-light text-dark">Legacy</span>
+                                    @elseif ((int) $ajuan->verifikasi_kabid === 8)
+                                        <span class="badge bg-primary">Selesai</span>
                                     @elseif ((int) $ajuan->verifikasi_kabid === 1)
                                         <span class="badge bg-success">ACC</span>
                                     @elseif ((int) $ajuan->verifikasi_kabid === 2)
