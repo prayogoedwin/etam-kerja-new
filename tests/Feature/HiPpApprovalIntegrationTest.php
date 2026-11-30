@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\EtamTte;
+use App\Models\HI\PP\EtamHiPpAjuan;
 use App\Models\User;
 use App\Services\Tte\TteQueue;
 use App\Services\Tte\TteVerifikasi;
@@ -83,7 +84,83 @@ class HiPpApprovalIntegrationTest extends TestCase
         $this->actingAs($this->kabid)->get(route('dashboard'))
             ->assertRedirect(route('hi.pp.kabid.index'));
         $this->actingAs($this->kabid)->get(route('hi.pp.kabid.index'))
-            ->assertOk()->assertSee('Daftar Pengajuan')->assertSee('Ajuan PP');
+            ->assertOk()->assertSee('Daftar Pengajuan')->assertSee('Ajuan PP')
+            ->assertSee('box-layout container background-green');
+    }
+
+    public function test_kabid_applications_are_ordered_by_id_descending_across_pages(): void
+    {
+        foreach (range(1, 21) as $number) {
+            DB::table('etam_hi_pp_ajuan')->insert([
+                'id' => $number, 'jenis_ajuan' => 1, 'perusahaan_id' => $this->company->id,
+                'created_by' => $this->company->id, 'verifikasi_admin' => 1,
+                'verifikasi_kasi' => 1, 'verifikasi_kabid' => 0,
+                'verifikasi_kasi_at' => $number === 1 ? '2030-01-01' : '2020-01-01',
+            ]);
+        }
+
+        $this->actingAs($this->kabid)->get(route('hi.pp.kabid.index'))
+            ->assertOk()->assertViewHas('ajuans', fn ($ajuans) => $ajuans->pluck('id')->all() === range(21, 2));
+        $this->actingAs($this->kabid)->get(route('hi.pp.kabid.index', ['page' => 2]))
+            ->assertOk()->assertViewHas('ajuans', fn ($ajuans) => $ajuans->pluck('id')->all() === [1]);
+    }
+
+    public function test_executive_can_view_application_detail_but_not_admin_actions(): void
+    {
+        $id = $this->submitApplication();
+        $executive = $this->user(5, 'eksekutif-provinsi');
+        $detail = route('hi.pp.admbidang.detail', $id);
+        $verify = route('hi.pp.admbidang.verifikasi', $id);
+        $this->actingAs($executive)->get($detail)->assertOk()
+            ->assertSee('Detail Pengajuan')->assertDontSee($verify, false)
+            ->assertSee(route('dashboard.eksekutif'), false);
+        $this->actingAs($executive)->get($verify)->assertForbidden();
+        $this->actingAs($executive)->postJson(route('hi.pp.admbidang.verifikasi.submit', $id), ['type' => 'acc'])->assertForbidden();
+        $this->actingAs($executive)->postJson(route('hi.pp.admbidang.submitSk', $id), $this->skData())->assertForbidden();
+        $this->actingAs($executive)->get(route('hi.pp.admbidang.index'))->assertForbidden();
+        $this->actingAs($this->company)->get($detail)->assertForbidden();
+        $this->actingAs($this->admin)->get($detail)->assertOk()->assertSee($verify, false);
+
+        DB::table('etam_hi_pp_ajuan')->where('id', $id)->update(['verifikasi_admin' => 1, 'verifikasi_kasi' => 1, 'verifikasi_kabid' => 1]);
+        $this->actingAs($executive)->get($detail)->assertOk()
+            ->assertDontSee(route('hi.pp.admbidang.formSk', $id), false)
+            ->assertDontSee(route('hi.pp.admbidang.formFinalKonsep', $id), false);
+        $this->actingAs($this->admin)->get($detail)->assertOk()
+            ->assertSee(route('hi.pp.admbidang.formSk', $id), false);
+    }
+
+    public function test_provider_and_kasi_lists_default_to_newest_id(): void
+    {
+        $first = $this->submitApplication();
+        $second = $this->submitApplication();
+        DB::table('etam_hi_pp_ajuan')->whereIn('id', [$first, $second])->update(['verifikasi_admin' => 1]);
+        DB::table('etam_hi_pp_ajuan')->where('id', $first)->update(['nomor' => 'A']);
+        DB::table('etam_hi_pp_ajuan')->where('id', $second)->update(['nomor' => 'Z']);
+
+        foreach ([[$this->company, 'hi.pp.penyedia.index'], [$this->kasi, 'hi.pp.kasibidang.index']] as [$user, $route]) {
+            $this->app->forgetInstance('datatables.request');
+            $response = $this->actingAs($user)->getJson(route($route, ['draw' => 1, 'start' => 0, 'length' => 10]), [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+            $response->assertOk();
+            self::assertSame([$second, $first], array_column($response->json('data'), 'id'));
+
+            $this->app->forgetInstance('datatables.request');
+            $page = $this->actingAs($user)->getJson(route($route, ['draw' => 1, 'start' => 1, 'length' => 1]), [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ]);
+            $page->assertOk();
+            self::assertSame([$first], array_column($page->json('data'), 'id'));
+
+            $this->app->forgetInstance('datatables.request');
+            $sorted = $this->actingAs($user)->getJson(route($route, [
+                'draw' => 1, 'start' => 0, 'length' => 10,
+                'columns' => [['data' => 'nomor', 'name' => 'nomor', 'orderable' => 'true', 'searchable' => 'true']],
+                'order' => [['column' => 0, 'dir' => 'asc']],
+            ]), ['X-Requested-With' => 'XMLHttpRequest']);
+            $sorted->assertOk();
+            self::assertSame([$first, $second], array_column($sorted->json('data'), 'id'));
+        }
     }
 
     public function test_kabid_revision_returns_through_kasi_and_admin_to_company_then_resubmits(): void
@@ -196,6 +273,111 @@ class HiPpApprovalIntegrationTest extends TestCase
         self::assertSame(0, DB::table('etam_hi_pp_ajuan')->count());
     }
 
+    public function test_document_url_accepts_only_http_or_https_on_each_write_endpoint(): void
+    {
+        foreach (['javascript:alert(1)', 'ftp://example.com/doc', 'drive.google.com/doc', 'https://'] as $invalid) {
+            $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.store'), [
+                'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => $invalid,
+            ])->assertUnprocessable()->assertJsonValidationErrors('link_gdrive_dokumen8');
+        }
+
+        foreach (['https://drive.google.com/file/d/example/view?usp=sharing', 'http://example.com/document'] as $url) {
+            $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.store'), [
+                'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => $url,
+            ])->assertOk()->assertJsonPath('status', true);
+            self::assertSame($url, DB::table('etam_hi_pp_ajuan')->orderByDesc('id')->value('link_gdrive_dokumen8'));
+        }
+
+        $id = $this->submitApplication();
+        foreach (['hi.pp.penyedia.update', 'hi.pp.penyedia.updaterevisi'] as $route) {
+            $this->actingAs($this->company)->postJson(route($route, $id), [
+                'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => 'javascript:alert(1)',
+            ])->assertUnprocessable()->assertJsonValidationErrors('link_gdrive_dokumen8');
+        }
+    }
+
+    public function test_existing_document_url_is_preserved_when_revision_omits_it(): void
+    {
+        $id = $this->submitApplication();
+        $url = 'https://drive.google.com/file/d/example/view';
+        DB::table('etam_hi_pp_ajuan')->where('id', $id)->update(['link_gdrive_dokumen8' => $url]);
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.update', $id), ['jenis_ajuan' => 1])->assertOk();
+        self::assertSame($url, DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+        $this->verifyAdmin($id, 'revisi', 'Perbaiki');
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), ['jenis_ajuan' => 1])->assertOk();
+        self::assertSame($url, DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+    }
+
+    public function test_edit_form_displays_and_updates_document_url(): void
+    {
+        $id = $this->submitApplication();
+        $url = 'https://drive.google.com/doc?a=1&b=2';
+        DB::table('etam_hi_pp_ajuan')->where('id', $id)->update(['link_gdrive_dokumen8' => $url]);
+
+        $this->actingAs($this->company)->get(route('hi.pp.penyedia.edit', $id))
+            ->assertOk()->assertSee('name="link_gdrive_dokumen8"', false)
+            ->assertSee('value="https://drive.google.com/doc?a=1&amp;b=2"', false);
+
+        $newUrl = 'https://drive.google.com/file/d/new/view';
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.update', $id), [
+            'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => $newUrl,
+        ])->assertOk()->assertJsonPath('status', true);
+        self::assertSame($newUrl, DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.update', $id), [
+            'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => 'ftp://example.com/doc',
+        ])->assertUnprocessable()->assertJsonValidationErrors('link_gdrive_dokumen8');
+        self::assertSame($newUrl, DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.update', $id), [
+            'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => '',
+        ])->assertOk()->assertJsonPath('status', true);
+        self::assertNull(DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+    }
+
+    public function test_document_link_partial_escapes_urls_and_does_not_link_unsafe_legacy_values(): void
+    {
+        $url = 'https://drive.google.com/doc?a=1&b=2';
+        $html = view('backend.hi.pp._link-dokumen', ['ajuan' => new EtamHiPpAjuan(['link_gdrive_dokumen8' => $url])])->render();
+        self::assertStringContainsString('href="https://drive.google.com/doc?a=1&amp;b=2"', $html);
+        self::assertStringContainsString('target="_blank" rel="noopener noreferrer"', $html);
+
+        $html = view('backend.hi.pp._link-dokumen', ['ajuan' => new EtamHiPpAjuan(['link_gdrive_dokumen8' => 'javascript:alert(1)'])])->render();
+        self::assertStringNotContainsString('<a ', $html);
+        self::assertStringContainsString('javascript:alert(1)', $html);
+    }
+
+    public function test_revision_form_displays_and_updates_document_url(): void
+    {
+        $id = $this->submitApplication();
+        $url = 'https://drive.google.com/doc?a=1&b=2';
+        DB::table('etam_hi_pp_ajuan')->where('id', $id)->update(['link_gdrive_dokumen8' => $url]);
+        $this->verifyAdmin($id, 'revisi', 'Perbaiki');
+
+        $this->actingAs($this->company)->get(route('hi.pp.penyedia.revisi', $id))
+            ->assertOk()->assertSee('name="link_gdrive_dokumen8"', false)
+            ->assertSee('value="https://drive.google.com/doc?a=1&amp;b=2"', false);
+
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), [
+            'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => 'ftp://example.com/doc',
+        ])->assertUnprocessable()->assertJsonValidationErrors('link_gdrive_dokumen8');
+        self::assertSame($url, DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+        $this->assertState($id, 2, 0, 0);
+
+        $newUrl = 'https://drive.google.com/file/d/new/view';
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), [
+            'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => $newUrl,
+        ])->assertOk()->assertJsonPath('status', true);
+        self::assertSame($newUrl, DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+        $this->assertState($id, 0, 0, 0);
+
+        $this->verifyAdmin($id, 'revisi', 'Perbaiki lagi');
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), [
+            'jenis_ajuan' => 1, 'link_gdrive_dokumen8' => '',
+        ])->assertOk()->assertJsonPath('status', true);
+        self::assertNull(DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('link_gdrive_dokumen8'));
+    }
+
     private function submitApplication(): int
     {
         $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.store'), ['jenis_ajuan' => 1, 'nomor' => 'PP/1'])
@@ -269,6 +451,7 @@ class HiPpApprovalIntegrationTest extends TestCase
         Schema::create('users', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
+            $table->string('email')->nullable();
             $table->string('kode_struktur')->nullable();
             $table->string('lokasi_kerja')->nullable();
             $table->softDeletes();
@@ -279,16 +462,33 @@ class HiPpApprovalIntegrationTest extends TestCase
             $table->string('name')->nullable();
             $table->softDeletes();
         });
+        Schema::create('etam_pjk3_ajuan', function (Blueprint $table): void {
+            $table->id();
+            $table->integer('penyedia_id');
+            $table->integer('status_verifikasi');
+            $table->softDeletes();
+        });
         Schema::create('etam_hi_pp_jenisajuan', function (Blueprint $table): void {
             $table->id();
             $table->string('nama');
+        });
+        Schema::create('etam_hi_pp_syaratdokumen', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama');
+        });
+        Schema::create('etam_hi_pp_dokunggahpenyedia', function (Blueprint $table): void {
+            $table->id();
+            $table->integer('ajuan_id');
+            $table->integer('syaratdokumen_id');
+            $table->text('path_dokumen')->nullable();
+            $table->softDeletes();
         });
         Schema::create('etam_hi_pp_ajuan', function (Blueprint $table): void {
             $table->id();
             foreach (['jenis_ajuan', 'perusahaan_id', 'created_by', 'verifikasi_admin', 'verifikasi_kasi', 'verifikasi_kabid', 'verifikasi_admin_by', 'verifikasi_kasi_by', 'verifikasi_kabid_by', 'jumlah_pekerja_pusat', 'jumlah_pekerja_cabang', 'sistem_hub_kerja_tertentu', 'sistem_hub_kerja_tidak_tertentu'] as $column) {
                 $table->integer($column)->nullable();
             }
-            foreach (['nomor', 'tanggal', 'nama_serikat_pekerja', 'nomor_peserta_bpjs', 'upah_pekerja_bulanan_min', 'upah_pekerja_bulanan_max', 'upah_pekerja_harian_min', 'upah_pekerja_harian_max', 'link_gdrive_dokumen8', 'verifikasi_admin_at', 'verifikasi_kasi_at', 'verifikasi_kabid_at', 'keterangan_revisi_admin', 'keterangan_revisi_kasi', 'keterangan_revisi_kabid', 'batas_revisi', 'dok_revisi_admin', 'dok_revisi_kasi', 'nomor_sk', 'tanggal_berlaku_pp_baru'] as $column) {
+            foreach (['nomor', 'tanggal', 'nama_serikat_pekerja', 'nomor_peserta_bpjs', 'upah_pekerja_bulanan_min', 'upah_pekerja_bulanan_max', 'upah_pekerja_harian_min', 'upah_pekerja_harian_max', 'link_gdrive_dokumen8', 'verifikasi_admin_at', 'verifikasi_kasi_at', 'verifikasi_kabid_at', 'keterangan_revisi_admin', 'keterangan_revisi_kasi', 'keterangan_revisi_kabid', 'batas_revisi', 'dok_revisi_admin', 'dok_revisi_kasi', 'dok_final_konsep_pp', 'nomor_sk', 'tanggal_berlaku_pp_baru'] as $column) {
                 $table->text($column)->nullable();
             }
             $table->timestamps();
@@ -304,8 +504,13 @@ class HiPpApprovalIntegrationTest extends TestCase
         });
         Schema::create('etam_tte', function (Blueprint $table): void {
             $table->id();
+            $table->string('nama_modul')->nullable();
+            $table->string('nama_table')->nullable();
+            $table->integer('id_refrensi')->nullable();
+            $table->integer('status')->nullable();
             $table->string('token_verifikasi')->nullable();
             $table->string('path_file_before')->nullable();
+            $table->string('path_file_after')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

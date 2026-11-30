@@ -38,7 +38,8 @@ class PenyediaPpController extends Controller
                 'jenisAjuan:id,nama',
                 'tteDokumenFinal',
             ])
-            ->where('created_by', auth()->id());
+            ->where('created_by', auth()->id())
+            ->when(empty($request->input('order')), fn ($query) => $query->orderByDesc('id'));
 
             return DataTables::of($datas)
                 ->addIndexColumn()
@@ -154,9 +155,11 @@ class PenyediaPpController extends Controller
             'jenis_ajuan' => 'required|exists:etam_hi_pp_jenisajuan,id',
             'nomor'       => 'nullable|string|max:255',
             'tanggal'     => 'nullable|date',
+            'link_gdrive_dokumen8' => 'nullable|string|url:http,https',
             'dokumen'     => 'nullable|array',
             'dokumen.*'   => 'nullable|file|mimes:pdf|max:1024', // max 1024 KB = 1 MB
         ], [
+            'link_gdrive_dokumen8.url' => 'Link dokumen harus berupa URL yang valid dengan http:// atau https://.',
             'dokumen.*.mimes' => 'Dokumen harus berformat PDF.',
             'dokumen.*.max'   => 'Ukuran dokumen maksimal 1 MB.',
             'dokumen.*.file'  => 'Dokumen tidak valid.',
@@ -309,9 +312,11 @@ class PenyediaPpController extends Controller
             'jenis_ajuan' => 'required|exists:etam_hi_pp_jenisajuan,id',
             'nomor'       => 'nullable|string|max:255',
             'tanggal'     => 'nullable|date',
+            'link_gdrive_dokumen8' => 'nullable|string|url:http,https',
             'dokumen'     => 'nullable|array',
             'dokumen.*'   => 'nullable|file|mimes:pdf|max:1024', // max 1024 KB = 1 MB
         ], [
+            'link_gdrive_dokumen8.url' => 'Link dokumen harus berupa URL yang valid dengan http:// atau https://.',
             'dokumen.*.mimes' => 'Dokumen harus berformat PDF.',
             'dokumen.*.max'   => 'Ukuran dokumen maksimal 1 MB.',
             'dokumen.*.file'  => 'Dokumen tidak valid.',
@@ -340,7 +345,7 @@ class PenyediaPpController extends Controller
                 'upah_pekerja_harian_max'         => $request->upah_pekerja_harian_max,
                 'sistem_hub_kerja_tertentu'       => $request->sistem_hub_kerja_tertentu ?? 0,
                 'sistem_hub_kerja_tidak_tertentu' => $request->sistem_hub_kerja_tidak_tertentu ?? 0,
-                'link_gdrive_dokumen8'            => $request->link_gdrive_dokumen8,
+                'link_gdrive_dokumen8'            => $request->input('link_gdrive_dokumen8', $ajuan->link_gdrive_dokumen8),
             ]);
 
             // Update file dokumen (kalau ada file baru)
@@ -419,9 +424,11 @@ class PenyediaPpController extends Controller
             'jenis_ajuan' => 'required|exists:etam_hi_pp_jenisajuan,id',
             'nomor'       => 'nullable|string|max:255',
             'tanggal'     => 'nullable|date',
+            'link_gdrive_dokumen8' => 'nullable|string|url:http,https',
             'dokumen'     => 'nullable|array',
             'dokumen.*'   => 'nullable|file|mimes:pdf|max:1024', // max 1024 KB = 1 MB
         ], [
+            'link_gdrive_dokumen8.url' => 'Link dokumen harus berupa URL yang valid dengan http:// atau https://.',
             'dokumen.*.mimes' => 'Dokumen harus berformat PDF.',
             'dokumen.*.max'   => 'Ukuran dokumen maksimal 1 MB.',
             'dokumen.*.file'  => 'Dokumen tidak valid.',
@@ -461,7 +468,7 @@ class PenyediaPpController extends Controller
                 'upah_pekerja_harian_max'         => $request->upah_pekerja_harian_max,
                 'sistem_hub_kerja_tertentu'       => $request->sistem_hub_kerja_tertentu ?? 0,
                 'sistem_hub_kerja_tidak_tertentu' => $request->sistem_hub_kerja_tidak_tertentu ?? 0,
-                'link_gdrive_dokumen8'            => $request->link_gdrive_dokumen8,
+                'link_gdrive_dokumen8'            => $request->input('link_gdrive_dokumen8', $ajuan->link_gdrive_dokumen8),
                 'verifikasi_admin'                => 0,
                 // 'verifikasi_kasi'                => 0,
                 // 'keterangan_revisi_admin'         => null, // reset keterangan lama (opsional)

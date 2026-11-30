@@ -3,6 +3,7 @@
 @section('title', 'Detail Ajuan PP — Kabid')
 
 @section('content')
+<body class="box-layout container background-green">
     <div class="pcoded-main-container">
         <div class="pcoded-content">
             <div class="page-header"><div class="page-block"><h5>Detail Ajuan Peraturan Perusahaan</h5></div></div>
@@ -38,7 +39,7 @@
                         <tr><th>Upah Bulanan Min / Max</th><td>Rp {{ number_format($ajuan->upah_pekerja_bulanan_min ?? 0, 0, ',', '.') }} / Rp {{ number_format($ajuan->upah_pekerja_bulanan_max ?? 0, 0, ',', '.') }}</td></tr>
                         <tr><th>Upah Harian Min / Max</th><td>Rp {{ number_format($ajuan->upah_pekerja_harian_min ?? 0, 0, ',', '.') }} / Rp {{ number_format($ajuan->upah_pekerja_harian_max ?? 0, 0, ',', '.') }}</td></tr>
                         <tr><th>Pekerja Waktu Tertentu / Tidak Tertentu</th><td>{{ $ajuan->sistem_hub_kerja_tertentu ?? 0 }} / {{ $ajuan->sistem_hub_kerja_tidak_tertentu ?? 0 }}</td></tr>
-                        <tr><th>Link Konsep PP</th><td>{{ $ajuan->link_gdrive_dokumen8 ?? '-' }}</td></tr>
+                        <tr><th>Link googledrive dokumen</th><td>@include('backend.hi.pp._link-dokumen')</td></tr>
                     </table></div>
                     <h6>Dokumen Unggahan</h6>
                     <div class="table-responsive mb-4"><table class="table table-bordered">
@@ -77,4 +78,5 @@
             </div>
         </div>
     </div>
+</body>
 @endsection

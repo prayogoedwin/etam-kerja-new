@@ -37,8 +37,7 @@ class KabidBidangPpController extends Controller
 
         $ajuans = $this->eligibleAjuan()
             ->with(['jenisAjuan:id,nama', 'perusahaan.penyedia'])
-            ->orderBy('verifikasi_kasi_at')
-            ->orderBy('id')
+            ->orderByDesc('id')
             ->paginate(20);
 
         return view('backend.hi.pp.kabid.index', compact('ajuans'));

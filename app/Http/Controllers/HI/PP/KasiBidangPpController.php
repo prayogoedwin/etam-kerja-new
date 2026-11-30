@@ -33,8 +33,8 @@ class KasiBidangPpController extends Controller
                     'created_at'
                 )
                 ->with(['jenisAjuan:id,nama'])
-                ->where('verifikasi_admin', 1)          // ← hanya yang sudah ACC admin
-                ->orderBy('verifikasi_admin_at', 'asc'); // FIFO: yang lebih dulu diverifikasi admin, tampil dulu
+                ->where('verifikasi_admin', 1) // hanya yang sudah ACC admin
+                ->when(empty($request->input('order')), fn ($query) => $query->orderByDesc('id'));
 
             return DataTables::of($datas)
                 ->addIndexColumn()

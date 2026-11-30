@@ -206,6 +206,15 @@
                                                                 </div>
                                                             </div>
 
+                                                            <div class="form-group row">
+                                                                <label for="link-gdrive-dokumen8" class="col-sm-3 col-form-label"><span class="badge badge-light-info">Link googledrive dokumen</span> Konsep Peraturan Perusahaan sebanyak 3 rangkap (tiap halaman wajib diparaf oleh manajemen perusahaan)</label>
+                                                                <div class="col-sm-9">
+                                                                    <input type="text" inputmode="url" name="link_gdrive_dokumen8" id="link-gdrive-dokumen8" class="form-control" placeholder="https://drive.google.com/..."
+                                                                        value="{{ old('link_gdrive_dokumen8', $ajuan->link_gdrive_dokumen8) }}">
+                                                                    <small class="text-muted">Jika diisi, gunakan URL lengkap yang diawali http:// atau https://.</small>
+                                                                </div>
+                                                            </div>
+
                                                             <div class="text-end mt-4">
                                                                 <button type="button" class="btn btn-primary btn-next" data-target="#tab-unggah">
                                                                     Selanjutnya <i class="feather icon-arrow-right"></i>
@@ -351,9 +360,25 @@
         //     $('.nav-pills .nav-link[href="' + target + '"]').addClass('active');
         // });
 
+        function validLinkDokumen() {
+            const value = document.getElementById('link-gdrive-dokumen8').value.trim();
+            if (!value) return true;
+
+            try {
+                const url = new URL(value);
+                if (/^https?:\/\//i.test(value) && ['http:', 'https:'].includes(url.protocol)) return true;
+            } catch (error) {
+                // Tampilkan pesan yang sama untuk URL tidak valid dan protokol yang tidak diizinkan.
+            }
+
+            Swal.fire('Link tidak valid', 'Gunakan URL lengkap yang diawali http:// atau https://.', 'error');
+            return false;
+        }
+
         // ============ NAVIGASI TAB ============
         $(document).on('click', '.btn-next, .btn-prev', function (e) {
             e.preventDefault();
+            if ($(this).hasClass('btn-next') && $(this).data('target') === '#tab-unggah' && !validLinkDokumen()) return;
             let target = $(this).data('target');
             let trigger = document.querySelector('.nav-pills .nav-link[href="' + target + '"]');
             if (trigger) {
@@ -387,6 +412,11 @@
 
         $('#form-pengajuan').on('submit', function (e) {
             e.preventDefault();
+
+            if (!validLinkDokumen()) {
+                bootstrap.Tab.getOrCreateInstance(document.querySelector('.nav-pills .nav-link[href="#tab-input"]')).show();
+                return;
+            }
 
             // Validasi semua file dulu
             let valid = true;

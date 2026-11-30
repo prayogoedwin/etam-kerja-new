@@ -3,6 +3,7 @@
 @section('title', 'Verifikasi Kabid — Peraturan Perusahaan')
 
 @section('content')
+<body class="box-layout container background-green">
     <div class="pcoded-main-container">
         <div class="pcoded-content">
             <div class="page-header"><div class="page-block"><h5>Ajuan Peraturan Perusahaan</h5></div></div>
@@ -48,4 +49,5 @@
             </div>
         </div>
     </div>
+</body>
 @endsection

@@ -22,7 +22,7 @@
                     <div class="card">
                         <div class="card-header d-flex justify-content-between align-items-center">
                             <h5 class="mb-0">Detail Pengajuan</h5>
-                            <a href="{{ route('hi.pp.admbidang.index') }}" class="btn btn-light btn-sm">
+                            <a href="{{ (Auth::user()->roles[0]['name'] ?? '') === 'eksekutif-provinsi' ? route('dashboard.eksekutif') : route('hi.pp.admbidang.index') }}" class="btn btn-light btn-sm">
                                 <i class="feather icon-arrow-left"></i> Kembali
                             </a>
                         </div>
@@ -205,7 +205,7 @@
                                     <tr>
                                         <th>Link googledrive dokumen</th>
                                         <td>
-                                            {{ $ajuan->link_gdrive_dokumen8 }}
+                                            @include('backend.hi.pp._link-dokumen')
                                             <br>
                                             <span class="badge badge-light-info">
                                                 <small>Konsep Peraturan Perusahaan sebanyak 3 rangkap (tiap halaman wajib diparaf oleh manajemen perusahaan)</small>
@@ -326,6 +326,7 @@
                                     );
                                 @endphp
 
+                                @if ((Auth::user()->roles[0]['name'] ?? '') !== 'eksekutif-provinsi')
                                 {{-- Tombol Final Konsep PP --}}
                                 @if ($accFull && !$isDone)
                                     @if (!$ajuan->dok_final_konsep_pp)
@@ -373,6 +374,8 @@
                                             <i class="feather icon-printer"></i> Cetak SK
                                         </a> --}}
                                     @endif
+
+                                @endif
 
                                 @endif
 

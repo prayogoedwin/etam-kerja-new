@@ -219,7 +219,7 @@
                                                 Link googledrive dokumen
                                             </th>
                                             <td>
-                                                {{ $ajuan->link_gdrive_dokumen8 }}
+                                                @include('backend.hi.pp._link-dokumen')
                                                 <br>
                                                 <span class="badge badge-light-info"><small>Konsep Peraturan Perusahaan sebanyak 3 rangkap (tiap halaman wajib diparaf oleh manajemen perusahaan)</small></span>
                                             </td>

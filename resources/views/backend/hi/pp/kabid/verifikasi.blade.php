@@ -3,6 +3,7 @@
 @section('title', 'Verifikasi Ajuan PP — Kabid')
 
 @section('content')
+<body class="box-layout container background-green">
     <div class="pcoded-main-container">
         <div class="pcoded-content">
             <div class="page-header"><div class="page-block"><h5>Verifikasi Kabid</h5></div></div>
@@ -36,6 +37,7 @@
             </div>
         </div>
     </div>
+</body>
 @endsection
 
 @push('js')

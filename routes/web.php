@@ -387,10 +387,13 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
     });
 
     Route::prefix('bidang-hi')->group(function () {
+        Route::get('/data-pp/detail/{id}', [AdmBidangPpController::class, 'detail'])
+            ->middleware(CheckUserRole::class.':super-admin,admin-provinsi,admin-bidang,eksekutif-provinsi')
+            ->name('hi.pp.admbidang.detail');
+
         Route::middleware(CheckUserRole::class.':super-admin,admin-provinsi,admin-bidang')->group(function () {
             Route::get('/data-pp', [AdmBidangPpController::class, 'index'])->name('hi.pp.admbidang.index');
             Route::get('/data-pp/export', [AdmBidangPpController::class, 'export'])->name('hi.pp.admbidang.export');
-            Route::get('/data-pp/detail/{id}', [AdmBidangPpController::class, 'detail'])->name('hi.pp.admbidang.detail');
             Route::get('/data-pp/verifikasi/{id}', [AdmBidangPpController::class, 'formVerifikasi'])->name('hi.pp.admbidang.verifikasi');
             Route::post('/data-pp/verifikasi/{id}', [AdmBidangPpController::class, 'submitVerifikasi'])->name('hi.pp.admbidang.verifikasi.submit');
             Route::get('/data-pp/cetak/{id}', [AdmBidangPpController::class, 'cetak'])->name('hi.pp.admbidang.cetak');

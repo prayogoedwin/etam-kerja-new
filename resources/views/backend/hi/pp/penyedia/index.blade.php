@@ -282,6 +282,7 @@
             serverSide: true,
             ajax: '{{ route('hi.pp.penyedia.index') }}',
             autoWidth: false, // Menonaktifkan auto-width
+            order: [],
             columns: [
                 { data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false },
                 { data: 'jenis_ajuan_nama', name: 'jenis_ajuan_nama' },
