@@ -103,11 +103,19 @@
         margin: 0 auto;
         table-layout: fixed;
     }
+    .ttd-wrap.ttd-wrap-single {
+        width: 42%;
+        margin-left: auto;
+        margin-right: 0;
+    }
     .ttd-wrap td {
         width: 50%;
         text-align: center;
         vertical-align: middle;
         padding: 0 10px;
+    }
+    .ttd-wrap.ttd-wrap-single td {
+        width: 100%;
     }
     .ttd-wrap td.ttd-jabatan {
         vertical-align: bottom;

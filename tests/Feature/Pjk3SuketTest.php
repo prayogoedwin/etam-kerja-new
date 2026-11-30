@@ -357,7 +357,7 @@ class Pjk3SuketTest extends TestCase
         $this->assertSame(EtamPjk3Suket::STATUS_ACC_KABID, (int) $suket->status);
 
         $kadis = $this->makeUser('eksekutif-provinsi');
-        $this->assertDatabaseHas('etam_tte', [
+        $this->assertDatabaseMissing('etam_tte', [
             'nama_modul' => 'suket_k3',
             'id_refrensi' => $suket->id,
             'kode_dokumen' => EtamPjk3Suket::TTE_DOK_LHPP,
@@ -379,19 +379,19 @@ class Pjk3SuketTest extends TestCase
             ->where('status', EtamTte::STATUS_MENUNGGU)
             ->pluck('id')
             ->all();
-        $this->assertCount(2, $idsKadis);
+        $this->assertCount(1, $idsKadis);
 
         $judulKadis = collect($this->actingAs($kadis)
             ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
             ->get(route('tte.menunggu'))
             ->json('data'))->pluck('judul');
         $this->assertTrue($judulKadis->contains(fn ($judul) => str_contains((string) $judul, 'Suket Layak K3')));
-        $this->assertTrue($judulKadis->contains(fn ($judul) => str_contains((string) $judul, 'LHA K3')));
+        $this->assertFalse($judulKadis->contains(fn ($judul) => str_contains((string) $judul, 'LHA K3')));
 
         $this->actingAs($kadis)
             ->post(route('tte.tandatangani'), ['tte_ids' => $idsKadis, 'passphrase' => 'rahasia-tte'])
             ->assertOk()
-            ->assertJsonPath('berhasil', 2);
+            ->assertJsonPath('berhasil', 1);
 
         $suket->refresh();
         $this->assertSame(EtamPjk3Suket::STATUS_TTD_KADIS, (int) $suket->status);

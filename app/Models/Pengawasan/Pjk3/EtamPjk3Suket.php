@@ -141,7 +141,7 @@ class EtamPjk3Suket extends Model
                     ['label' => 'Ke Kasi', 'label_full' => 'Ajuan ke Kasi', 'hint' => 'Admin mengajukan ke Kasi'],
                     ['label' => 'Ke Kabid', 'label_full' => 'Ajuan ke Kabid', 'hint' => 'Kasi mengajukan ke Kabid'],
                     ['label' => 'ACC Kabid', 'label_full' => 'ACC Kabid', 'hint' => 'Menunggu TTE Kepala Dinas'],
-                    ['label' => 'TTD Kadis', 'label_full' => 'TTD Kadis', 'hint' => 'LHA & Suket ditandatangani Kadis'],
+                    ['label' => 'TTD Kadis', 'label_full' => 'TTD Kadis', 'hint' => 'Suket ditandatangani Kadis'],
                 ],
             ];
         }

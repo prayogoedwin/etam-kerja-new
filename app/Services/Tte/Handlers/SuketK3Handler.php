@@ -88,7 +88,7 @@ class SuketK3Handler implements TteModuleHandler
                 EtamPjk3SuketRiwayat::AKSI_TTE_KADIS,
                 $dari,
                 EtamPjk3Suket::STATUS_TTD_KADIS,
-                'LHA dan Suket berhasil ditandatangani Kepala Dinas',
+                'Suket berhasil ditandatangani Kepala Dinas',
                 $tte->user_id_tte ? (int) $tte->user_id_tte : null,
             );
 
@@ -182,37 +182,36 @@ class SuketK3Handler implements TteModuleHandler
     {
         $suket->loadMissing(['profilPerusahaan']);
         $nama = $suket->profilPerusahaan->name ?? $suket->nama_alat;
+        $kode = EtamPjk3Suket::TTE_DOK_SUKET;
 
-        foreach ([EtamPjk3Suket::TTE_DOK_LHPP, EtamPjk3Suket::TTE_DOK_SUKET] as $kode) {
-            $pathAfter = EtamTte::query()
-                ->where('nama_modul', $this->modul())
-                ->where('id_refrensi', $suket->id)
-                ->where('kode_dokumen', $kode)
-                ->where('status', EtamTte::STATUS_BERHASIL)
-                ->where(function ($q) {
-                    $q->whereNull('id_struktur')
-                        ->orWhere('id_struktur', '!=', EtamStruktur::KODE_DINAS);
-                })
-                ->orderByDesc('id')
-                ->value('path_file_after');
+        $pathAfter = EtamTte::query()
+            ->where('nama_modul', $this->modul())
+            ->where('id_refrensi', $suket->id)
+            ->where('kode_dokumen', $kode)
+            ->where('status', EtamTte::STATUS_BERHASIL)
+            ->where(function ($q) {
+                $q->whereNull('id_struktur')
+                    ->orWhere('id_struktur', '!=', EtamStruktur::KODE_DINAS);
+            })
+            ->orderByDesc('id')
+            ->value('path_file_after');
 
-            if (! is_string($pathAfter) || $pathAfter === '') {
-                $pathAfter = $this->dokumen->simpanDokumenTte($suket, $kode, false);
-            }
-
-            $this->queue->ajukan([
-                'nama_modul' => $this->modul(),
-                'nama_table' => $suket->getTable(),
-                'id_refrensi' => $suket->id,
-                'kolom_status_refrensi' => 'status',
-                'id_struktur' => EtamStruktur::KODE_DINAS,
-                'user_id_tujuan' => User::idKepalaDinas(),
-                'kode_dokumen' => $kode,
-                'path_file_before' => $pathAfter,
-                'token_verifikasi' => Str::lower(Str::random(40)),
-                'judul' => ($kode === EtamPjk3Suket::TTE_DOK_SUKET ? 'Suket Layak K3 — ' : 'LHA K3 — ').$nama,
-            ]);
+        if (! is_string($pathAfter) || $pathAfter === '') {
+            $pathAfter = $this->dokumen->simpanDokumenTte($suket, $kode, false);
         }
+
+        $this->queue->ajukan([
+            'nama_modul' => $this->modul(),
+            'nama_table' => $suket->getTable(),
+            'id_refrensi' => $suket->id,
+            'kolom_status_refrensi' => 'status',
+            'id_struktur' => EtamStruktur::KODE_DINAS,
+            'user_id_tujuan' => User::idKepalaDinas(),
+            'kode_dokumen' => $kode,
+            'path_file_before' => $pathAfter,
+            'token_verifikasi' => Str::lower(Str::random(40)),
+            'judul' => 'Suket Layak K3 — '.$nama,
+        ]);
     }
 
     private function pengawasSelesai(int $suketId): bool
@@ -233,15 +232,13 @@ class SuketK3Handler implements TteModuleHandler
 
     private function kadisSelesai(int $suketId): bool
     {
-        $berhasil = EtamTte::query()
+        return EtamTte::query()
             ->where('nama_modul', $this->modul())
             ->where('id_refrensi', $suketId)
+            ->where('kode_dokumen', EtamPjk3Suket::TTE_DOK_SUKET)
             ->where('status', EtamTte::STATUS_BERHASIL)
             ->where('id_struktur', EtamStruktur::KODE_DINAS)
-            ->pluck('kode_dokumen');
-
-        return $berhasil->contains(EtamPjk3Suket::TTE_DOK_LHPP)
-            && $berhasil->contains(EtamPjk3Suket::TTE_DOK_SUKET);
+            ->exists();
     }
 
     public function urlDetail(EtamTte $tte): ?string

@@ -162,7 +162,7 @@
                         @if (! $untukDs && $suket->ttd_kadis_at)
                             <p><em>Telah ditandatangani secara elektronik</em><br>
                                 {{ optional($suket->ttd_kadis_at)->format('d-m-Y H:i') }}</p>
-                        @elseif ($untukDs)
+                        @elseif ($untukDs && $slotTte === 'kadis')
                             @include('backend.tte._qr-ttd')
                         @endif
                     </div>
@@ -172,7 +172,7 @@
                         @if (! $untukDs && $suket->ttd_pengawas_at)
                             <p><em>Telah ditandatangani secara elektronik</em><br>
                                 {{ optional($suket->ttd_pengawas_at)->format('d-m-Y H:i') }}</p>
-                        @elseif ($untukDs)
+                        @elseif ($untukDs && $slotTte === 'pengawas')
                             @include('backend.tte._qr-ttd')
                         @endif
                     </div>

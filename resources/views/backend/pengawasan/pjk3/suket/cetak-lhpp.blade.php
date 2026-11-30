@@ -249,33 +249,15 @@
     <p><strong>b. Saran</strong></p>
     <div>- {!! nl2br(e($suket->rekomendasi ?: '-')) !!}</div>
 
-    @php
-        $slotTte = $slotTte ?? 'pengawas';
-        $kadis = $kadis ?? null;
-        $jabatanKadis = $kadis?->admin?->jabatan;
-    @endphp
     <div class="ttd-block">
         <p class="ttd-tanggal">Samarinda, {{ $tanggalTtd }}</p>
-        <table class="ttd-wrap">
+        <table class="ttd-wrap ttd-wrap-single">
             <tr>
-                <td class="ttd-jabatan">
-                    <p>Menyetujui,<br>Kepala Dinas</p>
-                </td>
                 <td class="ttd-jabatan">
                     <p>Pengawas<br>Ketenagakerjaan</p>
                 </td>
             </tr>
             <tr>
-                <td class="ttd-qr-cell">
-                    <div class="ttd-space">
-                        @if (! $untukDs && $suket->ttd_kadis_at)
-                            <p><em>Telah ditandatangani secara elektronik</em><br>
-                                {{ optional($suket->ttd_kadis_at)->format('d-m-Y H:i') }}</p>
-                        @elseif ($untukDs)
-                            @include('backend.tte._qr-ttd')
-                        @endif
-                    </div>
-                </td>
                 <td class="ttd-qr-cell">
                     <div class="ttd-space">
                         @if (! $untukDs && $suket->ttd_pengawas_at)
@@ -288,12 +270,6 @@
                 </td>
             </tr>
             <tr>
-                <td class="ttd-nama-cell">
-                    <p class="ttd-nama">{{ $kadis->name ?? 'Kepala Dinas Tenaga Kerja dan Transmigrasi' }}</p>
-                    @if ($jabatanKadis)
-                        <p class="ttd-meta">{{ $jabatanKadis }}</p>
-                    @endif
-                </td>
                 <td class="ttd-nama-cell">
                     <p class="ttd-nama">{{ $pengawas->name ?? '................................' }}</p>
                     @if ($jabatanPengawas)
