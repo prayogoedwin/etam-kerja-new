@@ -30,6 +30,7 @@ class PenyediaPpController extends Controller
                 'tanggal',
                 'verifikasi_admin',
                 'verifikasi_kasi',
+                'verifikasi_kabid',
                 'created_at',
                 'dok_final_konsep_pp'
             )
@@ -53,7 +54,18 @@ class PenyediaPpController extends Controller
                     return $this->labelVerifikasi($data->verifikasi_admin);
                 })
                 ->addColumn('status_kasi', function ($data) {
+                    if ($data->verifikasi_kabid !== null && (int) $data->verifikasi_kasi === 2) {
+                        return '<span class="badge bg-warning">Dikembalikan ke Admin</span>';
+                    }
                     return $this->labelVerifikasi($data->verifikasi_kasi);
+                })
+                ->addColumn('status_kabid', function ($data) {
+                    if ($data->verifikasi_kabid !== null && (int) $data->verifikasi_kabid === 2) {
+                        return '<span class="badge bg-warning">Dikembalikan ke Kasi</span>';
+                    }
+                    return $data->verifikasi_kabid === null
+                        ? '<span class="badge bg-light text-dark">Ajuan lama</span>'
+                        : $this->labelVerifikasi($data->verifikasi_kabid);
                 })
                 ->addColumn('options', function ($data) {
 
@@ -61,7 +73,7 @@ class PenyediaPpController extends Controller
                     $editUrl = route('hi.pp.penyedia.edit', $data->id);
                     $html = '';
 
-                    if ((int) $data->verifikasi_admin === 0 && (int) $data->verifikasi_kasi === 0) {
+                    if ($this->canEdit($data)) {
                         $html = '
                         <a href="' . $editUrl . '" class="btn btn-primary btn-sm">Edit</a>
                         <button class="btn btn-danger btn-sm" onclick="confirmDelete(' . $data->id . ')">Delete</button>
@@ -110,7 +122,7 @@ class PenyediaPpController extends Controller
 
                     return $html !== '' ? $html : '-';
                 })
-                ->rawColumns(['options', 'status_admin', 'status_kasi'])
+                ->rawColumns(['options', 'status_admin', 'status_kasi', 'status_kabid'])
                 ->make(true);
         }
 
@@ -150,6 +162,7 @@ class PenyediaPpController extends Controller
             'dokumen.*.file'  => 'Dokumen tidak valid.',
         ]);
 
+        $uploadedPaths = [];
         DB::beginTransaction();
         try {
             $ajuan = EtamHiPpAjuan::create([
@@ -171,6 +184,7 @@ class PenyediaPpController extends Controller
                 'link_gdrive_dokumen8'              => $request->link_gdrive_dokumen8,
                 'verifikasi_admin'                  => 0,
                 'verifikasi_kasi'                   => 0,
+                'verifikasi_kabid'                  => 0,
                 'created_by'                        => auth()->id(),
             ]);
 
@@ -180,6 +194,7 @@ class PenyediaPpController extends Controller
                     if ($file && $file->isValid()) {
                         // $path = $file->store('hi/pp/dokumen', 'public');
                         $path = $file->store(upload_path_pp('dokumen', $ajuan->created_at ?? now()), 'public');
+                        $uploadedPaths[] = $path;
 
                         EtamHiPpDokunggahpenyedia::create([
                             'ajuan_id'          => $ajuan->id,
@@ -190,8 +205,6 @@ class PenyediaPpController extends Controller
                     }
                 }
             }
-
-            DB::commit();
 
             PpLogService::log(
                 $ajuan->id,
@@ -204,12 +217,17 @@ class PenyediaPpController extends Controller
                 ]
             );
 
+            DB::commit();
+
             return response()->json([
                 'status'  => true,
                 'message' => 'Pengajuan berhasil dikirim.',
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+            foreach ($uploadedPaths as $path) {
+                Storage::disk('public')->delete($path);
+            }
             return response()->json([
                 'status'  => false,
                 'message' => 'Gagal menyimpan: ' . $e->getMessage(),
@@ -229,7 +247,8 @@ class PenyediaPpController extends Controller
     {
         $ajuan = EtamHiPpAjuan::with([
             'syaratDokumen', // relasi ke EtamHiPpDokunggahpenyedia
-        ])->findOrFail($id);
+        ])->where('created_by', auth()->id())->findOrFail($id);
+        abort_unless($this->canEdit($ajuan), 409, 'Pengajuan tidak dapat diedit pada status ini.');
 
         $jenisAjuan    = EtamHiPpJenisajuan::orderBy('id')->get();
         // $syaratDokumen = EtamHiPpSyaratdokumen::orderBy('id')->get();
@@ -256,7 +275,8 @@ class PenyediaPpController extends Controller
         $ajuan = EtamHiPpAjuan::with([
             'jenisAjuan:id,nama',
             'syaratDokumen.syaratDokumen:id,nama',
-        ])->findOrFail($id);
+        ])->where('created_by', auth()->id())->findOrFail($id);
+        abort_unless($this->canEdit($ajuan), 409, 'Pengajuan tidak dapat diedit pada status ini.');
 
         $jenisAjuan    = EtamHiPpJenisajuan::orderBy('id')->get();
         $syaratDokumen = EtamHiPpSyaratdokumen::orderBy('id')->get();
@@ -299,7 +319,11 @@ class PenyediaPpController extends Controller
 
         DB::beginTransaction();
         try {
-            $ajuan = EtamHiPpAjuan::findOrFail($id);
+            $ajuan = EtamHiPpAjuan::where('created_by', auth()->id())->lockForUpdate()->findOrFail($id);
+            if (!$this->canEdit($ajuan)) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => 'Pengajuan tidak dapat diedit pada status ini.'], 409);
+            }
 
             $ajuan->update([
                 'jenis_ajuan'                     => $request->jenis_ajuan,
@@ -355,6 +379,9 @@ class PenyediaPpController extends Controller
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                throw $e;
+            }
             return response()->json([
                 'status'  => false,
                 'message' => 'Gagal memperbarui: ' . $e->getMessage(),
@@ -366,7 +393,8 @@ class PenyediaPpController extends Controller
     {
         $ajuan = EtamHiPpAjuan::with([
             'syaratDokumen', // relasi ke EtamHiPpDokunggahpenyedia
-        ])->findOrFail($id);
+        ])->where('created_by', auth()->id())->findOrFail($id);
+        abort_unless((int) $ajuan->verifikasi_admin === 2, 409, 'Pengajuan belum dikembalikan oleh Admin kepada perusahaan.');
 
         $jenisAjuan    = EtamHiPpJenisajuan::orderBy('id')->get();
         // $syaratDokumen = EtamHiPpSyaratdokumen::orderBy('id')->get();
@@ -400,29 +428,25 @@ class PenyediaPpController extends Controller
         ]);
 
 
-        $ajuan = EtamHiPpAjuan::findOrFail($id);
-        // ============ CEK BATAS REVISI ============
-        if (!empty($ajuan->batas_revisi)) {
-            $batasRevisi = \Carbon\Carbon::parse($ajuan->batas_revisi)->startOfDay();
-            $hariIni     = \Carbon\Carbon::today();
-
-            // Kalau hari ini SUDAH LEWAT dari batas revisi → tolak
-            if ($hariIni->gt($batasRevisi)) {
-                return response()->json([
-                    'status'  => false,
-                    'message' => 'Batas waktu revisi telah berakhir pada '
-                                . $batasRevisi->format('d-m-Y')
-                                . '. Anda tidak dapat mengirim revisi. '
-                                . 'Silahkan ajukan ulang',
-                ]);
-            }
-        }
-        // ==========================================
-
         DB::beginTransaction();
         try {
+            $ajuan = EtamHiPpAjuan::where('created_by', auth()->id())->lockForUpdate()->findOrFail($id);
+            if ((int) $ajuan->verifikasi_admin !== 2) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => 'Pengajuan belum dikembalikan oleh Admin kepada perusahaan.'], 409);
+            }
 
-            $ajuan->update([
+            // Pada alur baru batas Kasi bersifat internal, bukan batas untuk perusahaan.
+            if ($ajuan->verifikasi_kabid === null && $ajuan->batas_revisi && \Carbon\Carbon::today()->gt($ajuan->batas_revisi->startOfDay())) {
+                DB::rollBack();
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Batas waktu revisi telah berakhir pada ' . $ajuan->batas_revisi->format('d-m-Y') . '. Anda tidak dapat mengirim revisi. Silahkan ajukan ulang',
+                ]);
+            }
+
+            $batasRevisiSebelumnya = $ajuan->batas_revisi?->format('Y-m-d');
+            $data = [
                 'jenis_ajuan'                     => $request->jenis_ajuan,
                 // 'surat_keputusan_izin_usaha'      => $request->surat_keputusan_izin_usaha,
                 'nomor'                           => $request->nomor,
@@ -442,7 +466,13 @@ class PenyediaPpController extends Controller
                 // 'verifikasi_kasi'                => 0,
                 // 'keterangan_revisi_admin'         => null, // reset keterangan lama (opsional)
                 // 'batas_revisi'                    => null, // reset batas revisi (opsional)
-            ]);
+            ];
+            if ($ajuan->verifikasi_kabid !== null) {
+                $data['verifikasi_kasi'] = 0;
+                $data['verifikasi_kabid'] = 0;
+                $data['batas_revisi'] = null;
+            }
+            $ajuan->update($data);
 
             // Update file dokumen (kalau ada file baru)
             if ($request->hasFile('dokumen')) {
@@ -472,17 +502,17 @@ class PenyediaPpController extends Controller
                 }
             }
 
-            DB::commit();
-
             PpLogService::log(
                 $ajuan->id,
                 EtamHiPpLog::ACTION_SUBMIT_REVISI,
                 'Perusahaan mengirim perbaikan revisi',
                 [
-                    'batas_revisi' => $ajuan->batas_revisi?->format('Y-m-d'),
+                    'batas_revisi' => $batasRevisiSebelumnya,
                     'file_diubah'  => $request->hasFile('dokumen') ? array_keys($request->file('dokumen')) : [],
                 ]
             );
+
+            DB::commit();
 
             return response()->json([
                 'status'  => true,
@@ -490,6 +520,9 @@ class PenyediaPpController extends Controller
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                throw $e;
+            }
             return response()->json([
                 'status'  => false,
                 'message' => 'Gagal memperbarui: ' . $e->getMessage(),
@@ -504,7 +537,11 @@ class PenyediaPpController extends Controller
     {
         DB::beginTransaction();
         try {
-            $ajuan = EtamHiPpAjuan::findOrFail($id);
+            $ajuan = EtamHiPpAjuan::where('created_by', auth()->id())->lockForUpdate()->findOrFail($id);
+            if (!$this->canEdit($ajuan)) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => 'Pengajuan tidak dapat dihapus pada status ini.'], 409);
+            }
 
             // Soft delete ajuan
             $ajuan->deleted_by = auth()->id();
@@ -522,6 +559,9 @@ class PenyediaPpController extends Controller
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                throw $e;
+            }
             return response()->json([
                 'status'  => false,
                 'message' => 'Gagal menghapus: ' . $e->getMessage(),
@@ -533,6 +573,13 @@ class PenyediaPpController extends Controller
      * Helper label untuk kolom verifikasi.
      * 0 menunggu, 1 acc, 2 revisi
      */
+    private function canEdit(EtamHiPpAjuan $ajuan): bool
+    {
+        return (int) $ajuan->verifikasi_admin === 0
+            && (int) $ajuan->verifikasi_kasi === 0
+            && ($ajuan->verifikasi_kabid === null || (int) $ajuan->verifikasi_kabid === 0);
+    }
+
     private function labelVerifikasi($val)
     {
         switch ((int) $val) {

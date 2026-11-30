@@ -64,17 +64,35 @@
                                         @else
                                             <span class="badge bg-secondary">Menunggu</span>
                                         @endif
+                                        &nbsp;|&nbsp;
+                                        <strong>Status Kabid:</strong>
+                                        @if ($ajuan->verifikasi_kabid === null)
+                                            <span class="badge bg-light text-dark">Ajuan lama</span>
+                                        @elseif ((int) $ajuan->verifikasi_kabid === 1)
+                                            <span class="badge bg-success">ACC</span>
+                                        @elseif ((int) $ajuan->verifikasi_kabid === 2)
+                                            <span class="badge bg-warning">Dikembalikan ke Kasi</span>
+                                        @else
+                                            <span class="badge bg-secondary">Menunggu</span>
+                                        @endif
                                     </div>
                                 </div>
 
-                                @if ($ajuan->verifikasi_admin === 2 && $ajuan->keterangan_revisi_admin)
+                                @if ($ajuan->verifikasi_kabid !== null && (int) $ajuan->verifikasi_kabid === 2 && $ajuan->keterangan_revisi_kabid)
+                                    <div class="alert alert-warning">
+                                        <strong>Catatan Revisi Kabid:</strong><br>
+                                        {{ $ajuan->keterangan_revisi_kabid }}
+                                    </div>
+                                @endif
+
+                                @if ((int) $ajuan->verifikasi_admin === 2 && $ajuan->keterangan_revisi_admin)
                                     <div class="alert alert-warning">
                                         <strong>Catatan Revisi Admin:</strong><br>
                                         {{ $ajuan->keterangan_revisi_admin }}
                                     </div>
                                 @endif
 
-                                @if ($ajuan->verifikasi_kasi === 2 && $ajuan->keterangan_revisi_kasi)
+                                @if ((int) $ajuan->verifikasi_kasi === 2 && $ajuan->keterangan_revisi_kasi)
                                     <div class="alert alert-warning">
                                         <strong>Catatan Revisi Kasi:</strong><br>
                                         {{ $ajuan->keterangan_revisi_kasi }}
@@ -296,16 +314,22 @@
 
                                 {{-- ========== TOMBOL VERIFIKASI ========== --}}
                                 <div class="d-flex justify-content-end mt-4">
-                                    @if ((int) $ajuan->verifikasi_kasi === 0)
+                                    @if ($ajuan->verifikasi_kabid !== null && (int) $ajuan->verifikasi_kasi === 1 && (int) $ajuan->verifikasi_kabid === 2)
+                                        <a href="{{ route('hi.pp.kasibidang.verifikasi', $ajuan->id) }}" class="btn btn-warning">
+                                            <i class="feather icon-refresh-cw"></i> Tindak Lanjuti Revisi Kabid
+                                        </a>
+                                    @elseif ((int) $ajuan->verifikasi_kasi === 0 && ($ajuan->verifikasi_kabid === null || (int) $ajuan->verifikasi_kabid === 0))
                                         <a href="{{ route('hi.pp.kasibidang.verifikasi', $ajuan->id) }}"
                                         class="btn btn-success">
                                             <i class="feather icon-check"></i> Verifikasi
                                         </a>
-                                    @else
+                                    @elseif ($ajuan->verifikasi_kabid === null)
                                         <a href="{{ route('hi.pp.kasibidang.verifikasi', $ajuan->id) }}"
                                         class="btn btn-warning">
                                             <i class="feather icon-refresh-cw"></i> Ubah Verifikasi
                                         </a>
+                                    @else
+                                        <span class="text-muted">Pengajuan tidak sedang menunggu keputusan Kasi.</span>
                                     @endif
                                 </div>
 

@@ -31,6 +31,11 @@ class BackController extends Controller
         // dd(Auth::user()->roles[0]['name']);
         // dd(Auth::user()->kode_struktur);
 
+        // Kepala bidang HI langsung menuju daftar pengajuan yang perlu ditinjau.
+        if (Auth::user()->roles[0]['name'] == 'kepala-bidang' && (string) Auth::user()->kode_struktur === '4') {
+            return redirect()->route('hi.pp.kabid.index');
+        }
+
         $lowonganHariIni = Lowongan::where('status_id', 1)->whereDate('created_at', now())->count();
         $lowonganAktif = Lowongan::where('status_id', 1)->whereNull('deleted_at')->count();
         $lamaran = Lamaran::where('pencari_id', Auth::user()->id)->count();

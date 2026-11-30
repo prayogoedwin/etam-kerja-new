@@ -27,6 +27,8 @@ class EtamHiPpLog extends Model
     public const ACTION_ADMIN_REVISI        = 'admin_revisi';
     public const ACTION_KASI_ACC            = 'kasi_acc';
     public const ACTION_KASI_REVISI         = 'kasi_revisi';
+    public const ACTION_KABID_ACC           = 'kabid_acc';
+    public const ACTION_KABID_REVISI        = 'kabid_revisi';
     public const ACTION_INPUT_SK            = 'input_sk';
     public const ACTION_CETAK_SK            = 'cetak_sk';
     public const ACTION_UPLOAD_SK_FINAL     = 'upload_sk_final';

@@ -29,6 +29,7 @@ class KasiBidangPpController extends Controller
                     'tanggal',
                     'verifikasi_admin',
                     'verifikasi_kasi',
+                    'verifikasi_kabid',
                     'created_at'
                 )
                 ->with(['jenisAjuan:id,nama'])
@@ -51,11 +52,16 @@ class KasiBidangPpController extends Controller
                 ->addColumn('status_kasi', function ($data) {
                     return $this->labelVerifikasi($data->verifikasi_kasi);
                 })
+                ->addColumn('status_kabid', function ($data) {
+                    return $data->verifikasi_kabid === null
+                        ? '<span class="badge bg-light text-dark">Ajuan lama</span>'
+                        : $this->labelVerifikasi($data->verifikasi_kabid);
+                })
                 ->addColumn('options', function ($data) {
                     $detailUrl = route('hi.pp.kasibidang.detail', $data->id);
                     return '<a href="' . $detailUrl . '" class="btn btn-info btn-sm">Detail</a>';
                 })
-                ->rawColumns(['options', 'status_admin', 'status_kasi'])
+                ->rawColumns(['options', 'status_admin', 'status_kasi', 'status_kabid'])
                 ->make(true);
         }
 
@@ -130,6 +136,8 @@ class KasiBidangPpController extends Controller
             ->where('verifikasi_admin', 1)
             ->findOrFail($id);
 
+        abort_unless($this->canVerify($ajuan), 409, 'Pengajuan tidak sedang menunggu verifikasi Kasi.');
+
         return view('backend.hi.pp.kasibidang.verifikasi', compact('ajuan'));
     }
 
@@ -140,18 +148,23 @@ class KasiBidangPpController extends Controller
      */
     public function submitVerifikasi(Request $request, $id)
     {
+        if (is_string($request->input('keterangan'))) {
+            $request->merge(['keterangan' => trim($request->input('keterangan'))]);
+        }
+
+        $existing = EtamHiPpAjuan::where('verifikasi_admin', 1)->findOrFail($id);
         $request->validate([
             'type'         => 'required|in:acc,revisi',
             // 'keterangan'   => 'required_if:type,revisi|nullable|string|max:255',
             'keterangan'   => 'required_if:type,revisi|nullable|string',
-            'batas_revisi' => 'required_if:type,revisi|nullable|date|after_or_equal:today',
+            'batas_revisi' => 'exclude_unless:type,revisi|' . ($existing->verifikasi_kabid === null ? 'required|' : '') . 'nullable|date|after_or_equal:today',
             'dok_revisi_kasi'       => 'nullable|file|mimes:pdf|max:1024',
         ], [
             'type.required'              => 'Pilih jenis verifikasi.',
             'type.in'                    => 'Jenis verifikasi tidak valid.',
             'keterangan.required_if'     => 'Keterangan wajib diisi jika melakukan revisi.',
             // 'keterangan.max'             => 'Keterangan maksimal 255 karakter.',
-            'batas_revisi.required_if'   => 'Batas revisi wajib diisi jika melakukan revisi.',
+            'batas_revisi.required'      => 'Batas revisi wajib diisi jika melakukan revisi.',
             'batas_revisi.date'          => 'Batas revisi harus berupa tanggal yang valid.',
             'batas_revisi.after_or_equal'=> 'Batas revisi tidak boleh sebelum hari ini.',
             'dok_revisi_kasi.mimes'      => 'Dokumen revisi harus berformat PDF.',
@@ -160,7 +173,11 @@ class KasiBidangPpController extends Controller
 
         DB::beginTransaction();
         try {
-            $ajuan = EtamHiPpAjuan::where('verifikasi_admin', 1)->findOrFail($id);
+            $ajuan = EtamHiPpAjuan::lockForUpdate()->findOrFail($id);
+            if ((int) $ajuan->verifikasi_admin !== 1 || !$this->canVerify($ajuan)) {
+                DB::rollBack();
+                return response()->json(['status' => false, 'message' => 'Pengajuan tidak sedang menunggu verifikasi Kasi.'], 409);
+            }
 
             $data = [
                 'verifikasi_kasi'    => $request->type === 'acc' ? 1 : 2,
@@ -196,6 +213,10 @@ class KasiBidangPpController extends Controller
                 $data['batas_revisi']           = null;
                 $data['dok_revisi_kasi']        = null;
 
+                if ($ajuan->verifikasi_kabid !== null) {
+                    $data['verifikasi_kabid'] = 0;
+                }
+
                 PpLogService::log(
                     $ajuan->id,
                     EtamHiPpLog::ACTION_KASI_ACC,
@@ -217,6 +238,9 @@ class KasiBidangPpController extends Controller
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface || $e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException) {
+                throw $e;
+            }
             return response()->json([
                 'status'  => false,
                 'message' => 'Gagal memproses verifikasi: ' . $e->getMessage(),
@@ -244,6 +268,16 @@ class KasiBidangPpController extends Controller
      * Label status verifikasi.
      * 0 menunggu, 1 acc, 2 revisi
      */
+    private function canVerify(EtamHiPpAjuan $ajuan): bool
+    {
+        if ($ajuan->verifikasi_kabid === null) {
+            return true;
+        }
+
+        return ((int) $ajuan->verifikasi_kasi === 0 && (int) $ajuan->verifikasi_kabid === 0)
+            || ((int) $ajuan->verifikasi_kasi === 1 && (int) $ajuan->verifikasi_kabid === 2);
+    }
+
     private function labelVerifikasi($val)
     {
         switch ((int) $val) {

@@ -49,6 +49,15 @@
                                     <strong>Tanggal:</strong> {{ $ajuan->tanggal ? \Carbon\Carbon::parse($ajuan->tanggal)->format('d-m-Y') : '-' }}
                                 </div>
 
+                                @if ($ajuan->verifikasi_kabid !== null && (int) $ajuan->verifikasi_kabid === 2)
+                                    <div class="alert alert-warning">
+                                        <strong>Catatan Revisi Kabid:</strong><br>
+                                        {{ $ajuan->keterangan_revisi_kabid ?: '-' }}
+                                        <hr class="my-2">
+                                        ACC akan mengirim kembali ke Kabid; revisi akan mengembalikan ajuan ke Admin.
+                                    </div>
+                                @endif
+
                                 <form id="form-verifikasi" action="{{ route('hi.pp.kasibidang.verifikasi.submit', $ajuan->id) }}" method="POST">
                                     @csrf
 
@@ -57,14 +66,14 @@
                                         <div class="col-sm-9">
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" name="type" id="type-acc" value="acc"
-                                                    {{ (int) $ajuan->verifikasi_kasi === 1 ? 'checked' : '' }} required>
+                                                    {{ $ajuan->verifikasi_kabid === null && (int) $ajuan->verifikasi_kasi === 1 ? 'checked' : '' }} required>
                                                 <label class="form-check-label text-success" for="type-acc">
                                                     <strong>Setujui (ACC)</strong>
                                                 </label>
                                             </div>
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" name="type" id="type-revisi" value="revisi"
-                                                    {{ (int) $ajuan->verifikasi_kasi === 2 ? 'checked' : '' }}>
+                                                    {{ $ajuan->verifikasi_kabid === null && (int) $ajuan->verifikasi_kasi === 2 ? 'checked' : '' }}>
                                                 <label class="form-check-label text-warning" for="type-revisi">
                                                     <strong>Tolak / Revisi</strong>
                                                 </label>
@@ -88,13 +97,13 @@
 
                                         <div class="form-group row">
                                             <label class="col-sm-3 col-form-label">
-                                                Batas Revisi <span class="text-danger">*</span>
+                                                Batas Revisi @if ($ajuan->verifikasi_kabid === null)<span class="text-danger">*</span>@else<span class="text-muted">(opsional, internal)</span>@endif
                                             </label>
                                             <div class="col-sm-9">
                                                 <input type="date" name="batas_revisi" id="batas_revisi" class="form-control"
                                                     value="{{ old('batas_revisi', $ajuan->batas_revisi ? \Carbon\Carbon::parse($ajuan->batas_revisi)->format('Y-m-d') : '') }}"
                                                     min="{{ date('Y-m-d') }}">
-                                                <small class="text-muted">Tanggal batas akhir revisi (tidak boleh sebelum hari ini).</small>
+                                                <small class="text-muted">{{ $ajuan->verifikasi_kabid === null ? 'Tanggal batas akhir revisi perusahaan' : 'Batas tindak lanjut internal, bukan batas revisi perusahaan' }} (tidak boleh sebelum hari ini).</small>
                                             </div>
                                         </div>
 
@@ -154,7 +163,7 @@ $(function () {
         if (val === 'revisi') {
             $('#row-revisi').show();
             $('#keterangan').prop('required', true);
-            $('#batas_revisi').prop('required', true);
+            $('#batas_revisi').prop('required', @json($ajuan->verifikasi_kabid === null));
         } else {
             $('#row-revisi').hide();
             $('#keterangan').prop('required', false);
@@ -184,8 +193,9 @@ $(function () {
     $('#form-verifikasi').on('submit', function (e) {
         e.preventDefault();
 
-        let formData = new FormData(this);
         let btn = $('.btn-submit');
+        if (btn.prop('disabled')) return;
+        let formData = new FormData(this);
         let originalText = btn.html();
 
         btn.prop('disabled', true).html('<i class="feather icon-loader"></i> Memproses...');
@@ -197,12 +207,12 @@ $(function () {
             processData: false,
             contentType: false,
             success: function (res) {
-                btn.prop('disabled', false).html(originalText);
                 if (res.status) {
                     Swal.fire('Berhasil', res.message, 'success').then(() => {
                         window.location.href = res.redirect;
                     });
                 } else {
+                    btn.prop('disabled', false).html(originalText);
                     Swal.fire('Gagal', res.message, 'error');
                 }
             },
@@ -211,6 +221,8 @@ $(function () {
                 let msg = 'Terjadi kesalahan.';
                 if (xhr.status === 422 && xhr.responseJSON.errors) {
                     msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                    msg = xhr.responseJSON.message;
                 }
                 Swal.fire('Validasi Gagal', msg, 'error');
             }

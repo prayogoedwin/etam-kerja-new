@@ -49,6 +49,19 @@
                                     <strong>Tanggal:</strong> {{ $ajuan->tanggal ? \Carbon\Carbon::parse($ajuan->tanggal)->format('d-m-Y') : '-' }}
                                 </div>
 
+                                @if ($ajuan->verifikasi_kabid !== null && (int) $ajuan->verifikasi_kasi === 2)
+                                    <div class="alert alert-warning">
+                                        <strong>Pengajuan dikembalikan Kasi ke admin.</strong>
+                                        ACC akan mengirim ulang ke Kasi; revisi akan dikembalikan ke perusahaan dan wajib disertai keterangan.
+                                        @if ($ajuan->keterangan_revisi_kasi)
+                                            <div class="mt-2"><strong>Catatan Kasi:</strong> {{ $ajuan->keterangan_revisi_kasi }}</div>
+                                        @endif
+                                        @if ($ajuan->keterangan_revisi_kabid)
+                                            <div class="mt-2"><strong>Catatan Kabid:</strong> {{ $ajuan->keterangan_revisi_kabid }}</div>
+                                        @endif
+                                    </div>
+                                @endif
+
                                 <form id="form-verifikasi" action="{{ route('hi.pp.admbidang.verifikasi.submit', $ajuan->id) }}" method="POST">
                                     @csrf
 
@@ -57,7 +70,7 @@
                                         <div class="col-sm-9">
                                             <div class="form-check form-check-inline">
                                                 <input class="form-check-input" type="radio" name="type" id="type-acc" value="acc"
-                                                    {{ (int) $ajuan->verifikasi_admin === 1 ? 'checked' : '' }} required>
+                                                    {{ $ajuan->verifikasi_kabid === null && (int) $ajuan->verifikasi_admin === 1 ? 'checked' : '' }} required>
                                                 <label class="form-check-label text-success" for="type-acc">
                                                     <strong>Setujui (ACC)</strong>
                                                 </label>
@@ -168,21 +181,6 @@
         $('input[name="type"]').on('change', toggleRevisi);
         toggleRevisi(); // initial state
 
-        // Tampilkan / sembunyikan field keterangan
-        function toggleKeterangan() {
-            let val = $('input[name="type"]:checked').val();
-            if (val === 'revisi') {
-                $('#row-keterangan').show();
-                $('#keterangan').prop('required', true);
-            } else {
-                $('#row-keterangan').hide();
-                $('#keterangan').prop('required', false);
-            }
-        }
-
-        $('input[name="type"]').on('change', toggleKeterangan);
-        toggleKeterangan(); // initial state
-
         // Validasi file client-side
         $('.input-dok-revisi').on('change', function () {
             let file = this.files[0];
@@ -226,8 +224,8 @@
                 },
                 error: function (xhr) {
                     btn.prop('disabled', false).html(originalText);
-                    let msg = 'Terjadi kesalahan.';
-                    if (xhr.status === 422 && xhr.responseJSON.errors) {
+                    let msg = xhr.responseJSON?.message || 'Terjadi kesalahan.';
+                    if (xhr.status === 422 && xhr.responseJSON?.errors) {
                         msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
                     }
                     Swal.fire('Validasi Gagal', msg, 'error');

@@ -30,6 +30,7 @@ use App\Http\Controllers\EtamFaqController;
 use App\Http\Controllers\EtamGaleriController;
 use App\Http\Controllers\EtamInfografisController;
 use App\Http\Controllers\HI\PP\AdmBidangPpController;
+use App\Http\Controllers\HI\PP\KabidBidangPpController;
 use App\Http\Controllers\HI\PP\KasiBidangPpController;
 use App\Http\Controllers\HI\PP\PenyediaPpController;
 use App\Http\Controllers\HistoryLamaranPencariController;
@@ -414,6 +415,13 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
             Route::get('/data-pp-kasi/detail/{id}', [KasiBidangPpController::class, 'detail'])->name('hi.pp.kasibidang.detail');
             Route::get('/data-pp-kasi/verifikasi/{id}', [KasiBidangPpController::class, 'formVerifikasi'])->name('hi.pp.kasibidang.verifikasi');
             Route::post('/data-pp-kasi/verifikasi/{id}', [KasiBidangPpController::class, 'submitVerifikasi'])->name('hi.pp.kasibidang.verifikasi.submit');
+        });
+
+        Route::middleware(CheckUserRole::class.':super-admin,admin-provinsi,kepala-bidang')->prefix('data-pp-kabid')->name('hi.pp.kabid.')->group(function () {
+            Route::get('/', [KabidBidangPpController::class, 'index'])->name('index');
+            Route::get('/detail/{id}', [KabidBidangPpController::class, 'detail'])->name('detail');
+            Route::get('/verifikasi/{id}', [KabidBidangPpController::class, 'formVerifikasi'])->name('verifikasi');
+            Route::post('/verifikasi/{id}', [KabidBidangPpController::class, 'submitVerifikasi'])->name('verifikasi.submit');
         });
     });
 

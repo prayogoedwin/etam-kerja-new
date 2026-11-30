@@ -59,6 +59,11 @@
     @include('backend.template.sidebar-kepala-bidang-pp')
 @endif
 
+{{-- kepala bidang Hubungan Industrial --}}
+@if ((Auth::user()->roles[0]['name'] ?? '') === 'kepala-bidang' && (string) Auth::user()->kode_struktur === '4')
+    @include('backend.template.sidebar-kepala-bidang-pp')
+@endif
+
 {{-- kasi K3 / Norma Kerja --}}
 @if (Auth::user()->roles[0]['name'] == 'kepala-seksi' && in_array((string) Auth::user()->kode_struktur, ['21', '22'], true))
     @include('backend.template.sidebar-k3-kasi')

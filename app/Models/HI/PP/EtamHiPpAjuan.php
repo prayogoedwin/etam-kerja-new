@@ -26,6 +26,7 @@ class EtamHiPpAjuan extends Model
         'batas_revisi' => 'date',
         'verifikasi_admin_at' => 'datetime',
         'verifikasi_kasi_at' => 'datetime',
+        'verifikasi_kabid_at' => 'datetime',
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'deleted_at' => 'datetime',

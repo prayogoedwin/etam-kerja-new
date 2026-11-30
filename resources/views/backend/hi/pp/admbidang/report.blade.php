@@ -105,12 +105,17 @@
                                 <i class="feather icon-clock text-warning" style="font-size:24px;"></i>
                             </div>
                             <div>
-                                <p class="text-muted mb-0 small">Dalam Proses</p>
+                                <p class="text-muted mb-0 small">Belum Selesai</p>
                                 <h4 class="mb-0" id="stat-proses">-</h4>
                             </div>
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6"><span class="badge bg-secondary">Menunggu Kabid: <span id="stat-menunggu-kabid">-</span></span></div>
+                <div class="col-md-6"><span class="badge bg-warning">Dikembalikan Kabid ke Kasi: <span id="stat-revisi-kabid">-</span></span></div>
             </div>
 
             {{-- ===== CHART ===== --}}
@@ -189,7 +194,7 @@
                                             <th class="text-center">Total</th>
                                             <th class="text-center">Menunggu</th>
                                             <th class="text-center">Revisi</th>
-                                            <th class="text-center">ACC</th>
+                                            <th class="text-center">Dalam Proses</th>
                                             <th class="text-center">Selesai</th>
                                         </tr>
                                     </thead>
@@ -253,12 +258,12 @@ $(function () {
         chartStatus = new Chart(document.getElementById('chart-status'), {
             type: 'doughnut',
             data: {
-                labels: ['Menunggu', 'Revisi', 'ACC', 'Selesai'],
+                labels: ['Menunggu Admin', 'Revisi', 'Dalam Proses', 'Selesai'],
                 datasets: [{
                     data: [
                         data.ringkasan.menunggu,
-                        data.ringkasan.revisi_admin + data.ringkasan.revisi_kasi,
-                        data.ringkasan.acc_admin + data.ringkasan.acc_kasi,
+                        data.ringkasan.revisi,
+                        data.ringkasan.proses,
                         data.ringkasan.selesai
                     ],
                     backgroundColor: ['#6c757d', '#ffc107', '#198754', '#0d6efd'],
@@ -328,6 +333,8 @@ $(function () {
         $('#stat-perusahaan').text(data.ringkasan.total_perusahaan);
         $('#stat-selesai').text(data.ringkasan.selesai);
         $('#stat-proses').text(data.ringkasan.total - data.ringkasan.selesai);
+        $('#stat-menunggu-kabid').text(data.ringkasan.menunggu_kabid);
+        $('#stat-revisi-kabid').text(data.ringkasan.revisi_kabid);
     }
 
     function loadData() {

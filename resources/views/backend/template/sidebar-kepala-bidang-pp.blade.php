@@ -21,7 +21,16 @@
                         <span class="pcoded-mtext">Dashboard</span>
                     </a>
                 </li>
-                @include('backend.pengawasan.pjk3._menu-layanan-k3')
+                @if (Auth::user()->roles[0]['name'] === 'kepala-bidang' && (string) Auth::user()->kode_struktur === '4')
+                    <li class="nav-item">
+                        <a href="{{ route('hi.pp.kabid.index') }}" class="nav-link">
+                            <span class="pcoded-micon"><i class="feather icon-book"></i></span>
+                            <span class="pcoded-mtext">Ajuan PP</span>
+                        </a>
+                    </li>
+                @else
+                    @include('backend.pengawasan.pjk3._menu-layanan-k3')
+                @endif
             </ul>
         </div>
     </div>

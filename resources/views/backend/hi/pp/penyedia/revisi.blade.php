@@ -65,14 +65,14 @@
                                             <strong>Catatan Revisi Admin Konsep PP :</strong><br>
                                             {{ $ajuan->keterangan_revisi_kasi }}
                                             <hr class="my-2">
-                                            @if($ajuan->batas_revisi)
+                                            @if($ajuan->verifikasi_kabid === null && $ajuan->batas_revisi)
                                                 <strong class="badge badge-light-danger">Batas Revisi:</strong>
                                                 {{ \Carbon\Carbon::parse($ajuan->batas_revisi)->format('d-m-Y') }}
                                             @endif
                                         </div>
                                     @endif
 
-                                    @if ($ajuan->dok_revisi_kasi)
+                                    @if ((int) $ajuan->verifikasi_kasi === 2 && $ajuan->dok_revisi_kasi)
                                         <div class="alert alert-info">
                                             <strong>Dokumen dari Admin:</strong>
                                             <a href="{{ asset('storage/' . $ajuan->dok_revisi_kasi) }}" target="_blank">
@@ -431,6 +431,9 @@
         $('#form-pengajuan').on('submit', function (e) {
             e.preventDefault();
 
+            let submitBtn = $('.btn-submit');
+            if (submitBtn.prop('disabled')) return;
+
             // Validasi semua file dulu
             let valid = true;
             $('.input-dokumen').each(function () {
@@ -439,7 +442,6 @@
             if (!valid) return;
 
             let formData = new FormData(this);
-            let submitBtn = $('.btn-submit');
             let originalText = submitBtn.html();
 
             submitBtn.prop('disabled', true).html('<i class="feather icon-loader"></i> Mengirim...');
@@ -451,12 +453,12 @@
                 processData: false,
                 contentType: false,
                 success: function (res) {
-                    submitBtn.prop('disabled', false).html(originalText);
                     if (res.status) {
                         Swal.fire('Berhasil', res.message, 'success').then(() => {
                             window.location.href = res.redirect || "{{ route('hi.pp.penyedia.index') }}";
                         });
                     } else {
+                        submitBtn.prop('disabled', false).html(originalText);
                         Swal.fire('Gagal', res.message, 'error');
                     }
                 },
@@ -465,6 +467,8 @@
                     let msg = 'Terjadi kesalahan saat mengirim data.';
                     if (xhr.status === 422 && xhr.responseJSON.errors) {
                         msg = Object.values(xhr.responseJSON.errors).flat().join('<br>');
+                    } else if (xhr.responseJSON && xhr.responseJSON.message) {
+                        msg = xhr.responseJSON.message;
                     }
                     Swal.fire('Validasi Gagal', msg, 'error');
                 }

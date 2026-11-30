@@ -54,6 +54,7 @@
                                             <th>Tanggal</th>
                                             <th>Status Admin</th>
                                             <th>Status Kasi</th>
+                                            <th>Status Kabid</th>
                                             <th>Options</th>
                                         </tr>
                                     </thead>
@@ -90,6 +91,7 @@ $(function () {
             { data: 'tanggal_fmt',      name: 'tanggal_fmt' },
             { data: 'status_admin',     name: 'status_admin',     orderable: false, searchable: false },
             { data: 'status_kasi',      name: 'status_kasi',      orderable: false, searchable: false },
+            { data: 'status_kabid',     name: 'status_kabid',     orderable: false, searchable: false },
             { data: 'options',          name: 'options',          orderable: false, searchable: false }
         ]
     });

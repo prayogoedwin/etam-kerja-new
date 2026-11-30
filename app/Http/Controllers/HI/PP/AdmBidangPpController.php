@@ -16,6 +16,7 @@ use App\Services\Tte\TteVerifikasi;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +45,7 @@ class AdmBidangPpController extends Controller
                     'tanggal',
                     'verifikasi_admin',
                     'verifikasi_kasi',
+                    'verifikasi_kabid',
                     'created_at'
                 )
                 ->with(['jenisAjuan:id,nama'])
@@ -63,7 +65,21 @@ class AdmBidangPpController extends Controller
                     return $this->labelVerifikasi($data->verifikasi_admin);
                 })
                 ->addColumn('status_kasi', function ($data) {
+                    if ($data->verifikasi_kabid !== null && (int) $data->verifikasi_kasi === 2) {
+                        return '<span class="badge bg-warning">Dikembalikan ke Admin</span>';
+                    }
+
                     return $this->labelVerifikasi($data->verifikasi_kasi);
+                })
+                ->addColumn('status_kabid', function ($data) {
+                    if ($data->verifikasi_kabid === null) {
+                        return '<span class="badge bg-light text-dark">Legacy</span>';
+                    }
+                    if ((int) $data->verifikasi_kabid === 2) {
+                        return '<span class="badge bg-warning">Dikembalikan ke Kasi</span>';
+                    }
+
+                    return $this->labelVerifikasi($data->verifikasi_kabid);
                 })
                 ->addColumn('options', function ($data) {
                     $detailUrl = route('hi.pp.admbidang.detail', $data->id);
@@ -79,7 +95,7 @@ class AdmBidangPpController extends Controller
 
                     return $html;
                 })
-                ->rawColumns(['options', 'status_admin', 'status_kasi'])
+                ->rawColumns(['options', 'status_admin', 'status_kasi', 'status_kabid'])
                 ->make(true);
         }
 
@@ -257,12 +273,17 @@ class AdmBidangPpController extends Controller
     public function formVerifikasi($id)
     {
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama'])->findOrFail($id);
+        abort_unless($this->adminDapatVerifikasi($ajuan), 403, 'Pengajuan tidak sedang menunggu verifikasi admin.');
 
         return view('backend.hi.pp.admbidang.verifikasi', compact('ajuan'));
     }
 
     public function submitVerifikasi(Request $request, $id)
     {
+        if (is_string($request->input('keterangan'))) {
+            $request->merge(['keterangan' => trim($request->input('keterangan'))]);
+        }
+
         $request->validate([
             'type' => 'required|in:acc,revisi',
             // 'keterangan'   => 'required_if:type,revisi|nullable|string|max:255',
@@ -283,7 +304,15 @@ class AdmBidangPpController extends Controller
 
         DB::beginTransaction();
         try {
-            $ajuan = EtamHiPpAjuan::findOrFail($id);
+            $ajuan = EtamHiPpAjuan::lockForUpdate()->findOrFail($id);
+            if (! $this->adminDapatVerifikasi($ajuan)) {
+                DB::rollBack();
+
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Pengajuan tidak sedang menunggu verifikasi admin. Muat ulang halaman.',
+                ], 409);
+            }
 
             $data = [
                 'verifikasi_admin' => $request->type === 'acc' ? 1 : 2,
@@ -320,6 +349,14 @@ class AdmBidangPpController extends Controller
                 $data['keterangan_revisi_admin'] = null;
                 $data['batas_revisi'] = null;
                 $data['dok_revisi_admin'] = null;
+                if ($ajuan->verifikasi_kabid !== null && (int) $ajuan->verifikasi_kasi === 2) {
+                    $data['verifikasi_kasi'] = 0;
+                    $data['verifikasi_kasi_by'] = null;
+                    $data['verifikasi_kasi_at'] = null;
+                    $data['verifikasi_kabid'] = 0;
+                    $data['verifikasi_kabid_by'] = null;
+                    $data['verifikasi_kabid_at'] = null;
+                }
 
                 PpLogService::log(
                     $ajuan->id,
@@ -362,6 +399,7 @@ class AdmBidangPpController extends Controller
         ])
             ->where('verifikasi_admin', 1)
             ->where('verifikasi_kasi', 1)
+            ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
             ->findOrFail($id);
 
         $syaratDokumen = EtamHiPpSyaratdokumen::where('id', '!=', 8)
@@ -393,6 +431,7 @@ class AdmBidangPpController extends Controller
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama'])
             ->where('verifikasi_admin', 1)
             ->where('verifikasi_kasi', 1)
+            ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
             ->findOrFail($id);
 
         return view('backend.hi.pp.admbidang.form_sk', compact('ajuan'));
@@ -420,6 +459,7 @@ class AdmBidangPpController extends Controller
         try {
             $ajuan = EtamHiPpAjuan::where('verifikasi_admin', 1)
                 ->where('verifikasi_kasi', 1)
+                ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
                 ->lockForUpdate()
                 ->findOrFail($id);
 
@@ -494,6 +534,16 @@ class AdmBidangPpController extends Controller
                 'message' => 'Nomor SK berhasil disimpan, PDF dibuat, dan dokumen masuk antrean TTE.',
                 'redirect' => route('hi.pp.admbidang.cetakSk', $ajuan->id),
             ]);
+        } catch (ModelNotFoundException $e) {
+            DB::rollBack();
+            if ($generatedPath) {
+                Storage::disk('public')->delete($generatedPath);
+            }
+            if ($tteSourcePath) {
+                Storage::disk('local')->delete($tteSourcePath);
+            }
+
+            return response()->json(['status' => false, 'message' => 'Pengajuan belum memenuhi persetujuan untuk membuat SK.'], 409);
         } catch (\Throwable $e) {
             DB::rollBack();
             if ($generatedPath) {
@@ -518,6 +568,7 @@ class AdmBidangPpController extends Controller
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama', 'perusahaan.penyedia'])
             ->where('verifikasi_admin', 1)
             ->where('verifikasi_kasi', 1)
+            ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
             ->findOrFail($id);
 
         // return view('backend.hi.pp.admbidang.cetak_sk', compact('ajuan'));
@@ -606,6 +657,7 @@ class AdmBidangPpController extends Controller
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama'])
             ->where('verifikasi_admin', 1)
             ->where('verifikasi_kasi', 1)
+            ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
             ->findOrFail($id);
 
         return view('backend.hi.pp.admbidang.unggah_sk', compact('ajuan'));
@@ -640,6 +692,8 @@ class AdmBidangPpController extends Controller
         try {
             $ajuan = EtamHiPpAjuan::where('verifikasi_admin', 1)
                 ->where('verifikasi_kasi', 1)
+                ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
+                ->lockForUpdate()
                 ->findOrFail($id);
 
             if ($request->hasFile('dok_produk_akhir')) {
@@ -653,8 +707,6 @@ class AdmBidangPpController extends Controller
                 $ajuan->update(['dok_produk_akhir' => $path]);
             }
 
-            DB::commit();
-
             PpLogService::log(
                 $ajuan->id,
                 EtamHiPpLog::ACTION_UPLOAD_SK_FINAL,
@@ -664,11 +716,17 @@ class AdmBidangPpController extends Controller
                 ]
             );
 
+            DB::commit();
+
             return response()->json([
                 'status' => true,
                 'message' => 'Dokumen SK berhasil diunggah.',
                 'redirect' => route('hi.pp.admbidang.detail', $ajuan->id),
             ]);
+        } catch (ModelNotFoundException $e) {
+            DB::rollBack();
+
+            return response()->json(['status' => false, 'message' => 'Pengajuan belum memenuhi persetujuan untuk mengunggah SK.'], 409);
         } catch (\Throwable $e) {
             DB::rollBack();
 
@@ -684,6 +742,7 @@ class AdmBidangPpController extends Controller
         $ajuan = EtamHiPpAjuan::with(['jenisAjuan:id,nama'])
             ->where('verifikasi_admin', 1)
             ->where('verifikasi_kasi', 1)
+            ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
             ->findOrFail($id);
 
         return view('backend.hi.pp.admbidang.final_konsep', compact('ajuan'));
@@ -703,6 +762,8 @@ class AdmBidangPpController extends Controller
         try {
             $ajuan = EtamHiPpAjuan::where('verifikasi_admin', 1)
                 ->where('verifikasi_kasi', 1)
+                ->where(fn (Builder $query) => $query->whereNull('verifikasi_kabid')->orWhere('verifikasi_kabid', 1))
+                ->lockForUpdate()
                 ->findOrFail($id);
 
             if ($request->hasFile('dok_final_konsep_pp')) {
@@ -720,8 +781,6 @@ class AdmBidangPpController extends Controller
                 ]);
             }
 
-            DB::commit();
-
             PpLogService::log(
                 $ajuan->id,
                 EtamHiPpLog::ACTION_UPLOAD_FINAL_PP,
@@ -731,11 +790,17 @@ class AdmBidangPpController extends Controller
                 ]
             );
 
+            DB::commit();
+
             return response()->json([
                 'status' => true,
                 'message' => 'Dokumen final konsep PP berhasil diunggah. Status: Selesai.',
                 'redirect' => route('hi.pp.admbidang.detail', $ajuan->id),
             ]);
+        } catch (ModelNotFoundException $e) {
+            DB::rollBack();
+
+            return response()->json(['status' => false, 'message' => 'Pengajuan belum memenuhi persetujuan untuk mengunggah final PP.'], 409);
         } catch (\Throwable $e) {
             DB::rollBack();
 
@@ -876,11 +941,15 @@ class AdmBidangPpController extends Controller
         $ringkasan = [
             'total' => (clone $base)->count(),
             'total_perusahaan' => (clone $base)->distinct('perusahaan_id')->count('perusahaan_id'),
-            'menunggu' => (clone $base)->where('verifikasi_admin', 0)->where('verifikasi_kasi', 0)->count(),
+            'menunggu' => (clone $base)->where('verifikasi_admin', 0)->count(),
             'acc_admin' => (clone $base)->where('verifikasi_admin', 1)->count(),
             'revisi_admin' => (clone $base)->where('verifikasi_admin', 2)->count(),
             'acc_kasi' => (clone $base)->where('verifikasi_kasi', 1)->count(),
             'revisi_kasi' => (clone $base)->where('verifikasi_kasi', 2)->count(),
+            'menunggu_kabid' => (clone $base)->where('verifikasi_admin', 1)->where('verifikasi_kasi', 1)->where('verifikasi_kabid', 0)->count(),
+            'revisi_kabid' => (clone $base)->where('verifikasi_admin', 1)->where('verifikasi_kasi', 1)->where('verifikasi_kabid', 2)->count(),
+            'revisi' => $this->filterReportStatus(clone $base, 'revisi')->count(),
+            'proses' => $this->filterReportStatus(clone $base, 'proses')->count(),
             'selesai' => (clone $base)->where('verifikasi_admin', 8)->where('verifikasi_kasi', 8)->count(),
         ];
 
@@ -905,9 +974,9 @@ class AdmBidangPpController extends Controller
                 return [
                     'jenis' => $j->nama,
                     'total' => (clone $q)->count(),
-                    'menunggu' => (clone $q)->where('verifikasi_admin', 0)->where('verifikasi_kasi', 0)->count(),
-                    'revisi' => (clone $q)->where('verifikasi_admin', 2)->orWhere('verifikasi_kasi', 2)->count(),
-                    'acc' => (clone $q)->where('verifikasi_admin', 1)->orWhere('verifikasi_kasi', 1)->count(),
+                    'menunggu' => (clone $q)->where('verifikasi_admin', 0)->count(),
+                    'revisi' => $this->filterReportStatus(clone $q, 'revisi')->count(),
+                    'acc' => $this->filterReportStatus(clone $q, 'proses')->count(),
                     'selesai' => (clone $q)->where('verifikasi_admin', 8)->where('verifikasi_kasi', 8)->count(),
                 ];
             });
@@ -985,6 +1054,45 @@ class AdmBidangPpController extends Controller
         }
     }
 
+    private function adminDapatVerifikasi(EtamHiPpAjuan $ajuan): bool
+    {
+        if ($ajuan->verifikasi_kabid === null) {
+            return (int) $ajuan->verifikasi_admin !== 8;
+        }
+
+        return ((int) $ajuan->verifikasi_admin === 0
+                && (int) $ajuan->verifikasi_kasi === 0
+                && (int) $ajuan->verifikasi_kabid === 0)
+            || ((int) $ajuan->verifikasi_admin === 1 && (int) $ajuan->verifikasi_kasi === 2
+                && in_array((int) $ajuan->verifikasi_kabid, [0, 2], true));
+    }
+
+    private function filterReportStatus(Builder $query, string $status): Builder
+    {
+        if ($status === 'revisi') {
+            return $query->where(function (Builder $q) {
+                $q->where('verifikasi_admin', 2)
+                    ->orWhere(function (Builder $q) {
+                        $q->where('verifikasi_admin', 1)
+                            ->where(function (Builder $q) {
+                                $q->where('verifikasi_kasi', 2)
+                                    ->orWhere(function (Builder $q) {
+                                        $q->where('verifikasi_kasi', 1)->where('verifikasi_kabid', 2);
+                                    });
+                            });
+                    });
+            });
+        }
+
+        return $query->where('verifikasi_admin', 1)
+            ->where('verifikasi_kasi', '!=', 2)
+            ->where(function (Builder $q) {
+                $q->where('verifikasi_kasi', '!=', 1)
+                    ->orWhereNull('verifikasi_kabid')
+                    ->orWhere('verifikasi_kabid', '!=', 2);
+            });
+    }
+
     private function ajuanQuery(Request $request): Builder
     {
         $query = EtamHiPpAjuan::query();
@@ -1027,6 +1135,8 @@ class AdmBidangPpController extends Controller
             'Tanggal',
             'Status Admin',
             'Status Kasi',
+            'Status Kabid',
+            'Catatan Revisi Kabid',
             'Nomor SK',
             'Tanggal Berlaku PP',
             'Dibuat',
@@ -1042,6 +1152,8 @@ class AdmBidangPpController extends Controller
                 optional($row->tanggal)->format('d-m-Y') ?? '',
                 EtamHiPpAjuan::statusAdminLabel($row->verifikasi_admin),
                 EtamHiPpAjuan::statusAdminLabel($row->verifikasi_kasi),
+                $row->verifikasi_kabid === null ? 'Legacy' : EtamHiPpAjuan::statusAdminLabel($row->verifikasi_kabid),
+                $row->keterangan_revisi_kabid ?? '',
                 $row->nomor_sk ?? '',
                 optional($row->tanggal_berlaku_pp_baru)->format('d-m-Y') ?? '',
                 optional($row->created_at)->format('d-m-Y H:i') ?? '',

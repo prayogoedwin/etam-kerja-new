@@ -21,12 +21,12 @@
                         <span class="pcoded-mtext">Dashboard</span>
                     </a>
                 </li>
-                <li class="nav-item">
+                {{-- <li class="nav-item">
                     <a href="{{ route('hi.pp.admbidang.index') }}" class="nav-link ">
                         <span class="pcoded-micon"><i class="feather icon-book"></i></span>
                         <span class="pcoded-mtext">Ajuan Riksa K3</span>
                     </a>
-                </li>
+                </li> --}}
                 @include('backend.pengawasan.pjk3._menu-layanan-k3')
                 @include('backend.tte._menu')
             </ul>

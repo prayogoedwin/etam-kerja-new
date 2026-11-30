@@ -49,14 +49,25 @@
                                     @elseif ((int) $ajuan->verifikasi_kasi === 1)
                                         <span class="badge bg-success">ACC</span>
                                     @elseif ((int) $ajuan->verifikasi_kasi === 2)
-                                        <span class="badge bg-warning">Revisi</span>
+                                        <span class="badge bg-warning">{{ $ajuan->verifikasi_kabid === null ? 'Revisi' : 'Dikembalikan ke Admin' }}</span>
+                                    @else
+                                        <span class="badge bg-secondary">Menunggu</span>
+                                    @endif
+                                    &nbsp;|&nbsp;
+                                    <strong>Status Kabid:</strong>
+                                    @if ($ajuan->verifikasi_kabid === null)
+                                        <span class="badge bg-light text-dark">Legacy</span>
+                                    @elseif ((int) $ajuan->verifikasi_kabid === 1)
+                                        <span class="badge bg-success">ACC</span>
+                                    @elseif ((int) $ajuan->verifikasi_kabid === 2)
+                                        <span class="badge bg-warning">Dikembalikan ke Kasi</span>
                                     @else
                                         <span class="badge bg-secondary">Menunggu</span>
                                     @endif
                                 </div>
                             </div>
 
-                            @if ($ajuan->verifikasi_admin === 2 && $ajuan->keterangan_revisi_admin)
+                            @if ((int) $ajuan->verifikasi_admin === 2 && $ajuan->keterangan_revisi_admin)
                                 <div class="alert alert-warning">
                                     <strong>Catatan Revisi Admin:</strong><br>
                                     {{ $ajuan->keterangan_revisi_admin }}
@@ -74,6 +85,23 @@
                                         <strong class="badge badge-light-danger">Batas Revisi:</strong>
                                         {{ \Carbon\Carbon::parse($ajuan->batas_revisi)->format('d-m-Y') }}
                                     @endif
+                                </div>
+                            @endif
+
+                            @if ($ajuan->keterangan_revisi_kasi)
+                                <div class="alert alert-warning">
+                                    <strong>Catatan Revisi Kasi{{ (int) $ajuan->verifikasi_kasi !== 2 ? ' (sebelumnya)' : '' }}:</strong><br>
+                                    {{ $ajuan->keterangan_revisi_kasi }}
+                                    @if ($ajuan->dok_revisi_kasi)
+                                        <hr class="my-2">
+                                        <a href="{{ asset('storage/' . $ajuan->dok_revisi_kasi) }}" target="_blank">Lihat dokumen revisi Kasi</a>
+                                    @endif
+                                </div>
+                            @endif
+                            @if ($ajuan->keterangan_revisi_kabid)
+                                <div class="alert alert-warning">
+                                    <strong>Catatan Revisi Kabid{{ (int) $ajuan->verifikasi_kabid !== 2 ? ' (sebelumnya)' : '' }}:</strong><br>
+                                    {{ $ajuan->keterangan_revisi_kabid }}
                                 </div>
                             @endif
 
@@ -288,9 +316,14 @@
                                 @php
                                     $accAdmin = (int) $ajuan->verifikasi_admin === 1;
                                     $accKasi  = (int) $ajuan->verifikasi_kasi === 1;
-                                    $accFull  = $accAdmin && $accKasi;
+                                    $legacy   = $ajuan->verifikasi_kabid === null;
+                                    $accFull  = $accAdmin && $accKasi && ($legacy || (int) $ajuan->verifikasi_kabid === 1);
                                     $hasSk    = !empty($ajuan->nomor_sk) && !empty($ajuan->tanggal_berlaku_pp_baru);
                                     $isDone   = (int) $ajuan->verifikasi_admin === 8;
+                                    $canVerify = $legacy ? !$isDone : (
+                                        ((int) $ajuan->verifikasi_admin === 0 && (int) $ajuan->verifikasi_kasi === 0 && (int) $ajuan->verifikasi_kabid === 0)
+                                        || ($accAdmin && (int) $ajuan->verifikasi_kasi === 2 && in_array((int) $ajuan->verifikasi_kabid, [0, 2], true))
+                                    );
                                 @endphp
 
                                 {{-- Tombol Final Konsep PP --}}
@@ -310,15 +343,15 @@
                                 @endif
 
                                 {{-- Tombol Verifikasi --}}
-                                @if ((int) $ajuan->verifikasi_admin === 0)
+                                @if ($canVerify && (int) $ajuan->verifikasi_admin === 0)
                                     <a href="{{ route('hi.pp.admbidang.verifikasi', $ajuan->id) }}"
                                        class="btn btn-success">
                                         <i class="feather icon-check"></i> Aksi
                                     </a>
-                                @elseif (!$isDone)
+                                @elseif ($canVerify)
                                     <a href="{{ route('hi.pp.admbidang.verifikasi', $ajuan->id) }}"
                                        class="btn btn-warning">
-                                        <i class="feather icon-refresh-cw"></i> Ubah Verifikasi
+                                        <i class="feather icon-refresh-cw"></i> {{ $legacy ? 'Ubah Verifikasi' : 'Tindak Lanjut Revisi Kasi' }}
                                     </a>
                                 @endif
 
