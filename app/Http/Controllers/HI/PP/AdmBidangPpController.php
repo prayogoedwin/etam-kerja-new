@@ -492,7 +492,8 @@ class AdmBidangPpController extends Controller
                 ->setOption('isHtml5ParserEnabled', true)
                 ->output();
 
-            $directory = upload_path_pp('sk', now());
+            $documentDate = now();
+            $directory = upload_path_pp('sk', $documentDate);
             $generatedPath = $directory.'/sk-'.$ajuan->id.'-'.Str::uuid().'.pdf';
             if (! Storage::disk('public')->put($generatedPath, $pdfBytes)) {
                 throw new \RuntimeException('PDF SK gagal disimpan.');
@@ -500,7 +501,7 @@ class AdmBidangPpController extends Controller
 
             // TTE membaca berkas dari disk local, sedangkan dok_produk_akhir
             // memakai disk public agar dapat ditampilkan pada halaman PP.
-            $tteSourcePath = 'tte/before/hi-pp/'.$ajuan->id.'/'.basename($generatedPath);
+            $tteSourcePath = 'tte/before/hi-pp/'.$documentDate->format('Y/m').'/'.$ajuan->id.'/'.basename($generatedPath);
             if (! Storage::disk('local')->put($tteSourcePath, $pdfBytes)) {
                 throw new \RuntimeException('Salinan PDF untuk antrean TTE gagal disimpan.');
             }

@@ -75,6 +75,10 @@ class HiPpApprovalIntegrationTest extends TestCase
         $this->assertSame('SK/123', DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('nomor_sk'));
         $this->assertActions($id, ['submit_ajuan', 'admin_acc', 'kasi_acc', 'kabid_acc', 'input_sk']);
         $tte = EtamTte::firstOrFail();
+        self::assertSame(
+            'tte/before/hi-pp/'.now()->format('Y/m').'/'.$id.'/'.basename($tte->path_file_before),
+            $tte->path_file_before
+        );
         Storage::disk('local')->assertExists($tte->path_file_before);
         self::assertSame('%PDF-test', Storage::disk('local')->get($tte->path_file_before));
     }
