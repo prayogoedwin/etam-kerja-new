@@ -493,6 +493,7 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
         Route::get('/sudah', [TteController::class, 'sudah'])->name('tte.sudah');
         Route::get('/log', [TteController::class, 'log'])->name('tte.log');
         Route::post('/tandatangani', [TteController::class, 'tandatangani'])->name('tte.tandatangani');
+        Route::get('/{id}/preview', [TteController::class, 'previewBefore'])->name('tte.preview')->whereNumber('id');
         Route::post('/{id}/tarik', [TteController::class, 'tarik'])->name('tte.tarik')->whereNumber('id');
     });
 

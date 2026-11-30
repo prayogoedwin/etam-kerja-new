@@ -97,6 +97,26 @@ class TteController extends Controller
         return response()->json($hasil, $hasil['ok'] ? 200 : 422);
     }
 
+    public function previewBefore(string $id)
+    {
+        if (! $this->tte->canAccess(Auth::user())) {
+            abort(403);
+        }
+
+        $tte = $this->tte->visibleQuery(Auth::user())->findOrFail((int) $id);
+        abort_unless((int) $tte->status === EtamTte::STATUS_MENUNGGU, 404);
+
+        $path = trim((string) $tte->path_file_before);
+        abort_unless($path !== '' && Storage::disk('local')->exists($path), 404);
+
+        $nama = basename($path);
+
+        return response(Storage::disk('local')->get($path), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="preview-'.$nama.'"',
+        ]);
+    }
+
     public function verifikasi(string $modul, string $kode)
     {
         $tte = $this->verifikasi->cari($modul, $kode);
@@ -182,6 +202,10 @@ class TteController extends Controller
                     $html = '';
                     if ($waiting) {
                         $html .= '<button type="button" class="btn btn-primary btn-sm btn-ttd-satu" data-id="'.$row->id.'" data-judul="'.e($this->tte->judulUntuk($row)).'">TTD</button>';
+                        $pathBefore = trim((string) $row->path_file_before);
+                        if ($pathBefore !== '' && Storage::disk('local')->exists($pathBefore)) {
+                            $html .= ' <a class="btn btn-outline-dark btn-sm" target="_blank" href="'.e(route('tte.preview', $row->id)).'">Preview</a>';
+                        }
                     }
                     $urlDetail = $this->tte->urlDetailUntuk($row);
                     if ($urlDetail) {

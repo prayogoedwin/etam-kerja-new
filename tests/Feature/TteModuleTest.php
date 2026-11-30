@@ -775,6 +775,30 @@ class TteModuleTest extends TestCase
         $this->assertStringContainsString($urlBlk, $options);
         $this->assertStringContainsString('btn-ttd-satu', $options);
 
+        $pathPreview = 'tte/before/preview-test-'.$tteBlk->id.'.pdf';
+        Storage::disk('local')->put($pathPreview, "%PDF-1.4\npreview\n%%EOF\n");
+        $tteBlk->update(['path_file_before' => $pathPreview]);
+
+        $optionsDenganPreview = collect($this->actingAs($kepala)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('tte.menunggu'))
+            ->assertOk()
+            ->json('data'))
+            ->firstWhere('id', $tteBlk->id)['options'] ?? '';
+        $this->assertStringContainsString('>Preview</a>', $optionsDenganPreview);
+        $this->assertStringContainsString(route('tte.preview', $tteBlk->id), $optionsDenganPreview);
+
+        $preview = $this->actingAs($kepala)
+            ->get(route('tte.preview', $tteBlk->id))
+            ->assertOk();
+        $preview->assertHeader('content-type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $preview->getContent());
+
+        $tteBlk->update(['status' => EtamTte::STATUS_BERHASIL]);
+        $this->actingAs($kepala)
+            ->get(route('tte.preview', $tteBlk->id))
+            ->assertNotFound();
+
         $penyedia = $this->makeUser('penyedia-kerja');
         $ajuan = EtamHiPpAjuan::create([
             'jenis_ajuan' => 1,
