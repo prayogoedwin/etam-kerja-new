@@ -634,7 +634,24 @@ class AdminSuketController extends Controller
             }
         }
 
-        return $uji !== [] ? $uji : [['perangkat_index' => 0, 'item' => '', 'status' => '', 'hasil' => '']];
+        $perangkatCount = max(1, count($this->perangkatFormDefaults($suket)));
+        $tercover = collect($uji)->pluck('perangkat_index')->map(fn ($v) => (int) $v)->unique();
+        for ($i = 0; $i < $perangkatCount; $i++) {
+            if (! $tercover->contains($i)) {
+                $uji[] = [
+                    'perangkat_index' => $i,
+                    'item' => '',
+                    'status' => '',
+                    'hasil' => '',
+                ];
+            }
+        }
+
+        usort($uji, function (array $a, array $b): int {
+            return ((int) ($a['perangkat_index'] ?? 0)) <=> ((int) ($b['perangkat_index'] ?? 0));
+        });
+
+        return $uji;
     }
 
     /**

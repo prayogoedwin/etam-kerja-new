@@ -159,6 +159,9 @@ class PenyediaSuketController extends Controller
                 'kapasitas_alat' => null,
                 'jumlah_unit' => $this->jumlahUnitDariPerangkat($perangkat),
                 'dokumen' => $this->collectDokumen($request),
+                'lhpp' => [
+                    'nomor_lhpp_pjk3' => trim((string) $request->input('nomor_lhpp_pjk3')),
+                ],
                 'status' => EtamPjk3Suket::STATUS_DIAJUKAN,
                 'created_by' => Auth::id(),
                 'updated_by' => Auth::id(),
@@ -277,6 +280,7 @@ class PenyediaSuketController extends Controller
         $rules = [
             'kode' => 'required|string|max:20',
             'kategori_id' => 'required|exists:etam_pengawasan_k3_kategori,id',
+            'nomor_lhpp_pjk3' => 'required|string|max:100',
             'perangkat' => 'required|array|min:1',
             'perangkat.*.jenis_id' => 'nullable|exists:etam_pengawasan_k3_jenis,id',
             'perangkat.*.nama' => 'nullable|string|max:255',
@@ -292,6 +296,7 @@ class PenyediaSuketController extends Controller
 
         return Validator::make($request->all(), $rules, [
             'kode.required' => 'Masukkan kode perusahaan yang diperiksa, lalu cari.',
+            'nomor_lhpp_pjk3.required' => 'Nomor LHPP PJK3 wajib diisi.',
             'required_if' => 'Lengkapi file atau tautan sesuai pilihan.',
         ]);
     }

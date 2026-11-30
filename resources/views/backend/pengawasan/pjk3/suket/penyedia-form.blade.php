@@ -109,6 +109,15 @@
                                     <button type="button" class="btn btn-outline-primary btn-sm mb-3"
                                         id="btnTambahPerangkat">Tambah baris alat</button>
 
+                                    <div class="mb-3">
+                                        <label class="form-label fw-bold">Nomor LHPP PJK3 <span
+                                                class="text-danger">*</span></label>
+                                        <input type="text" name="nomor_lhpp_pjk3" class="form-control"
+                                            placeholder="Contoh: LHPP/PJK3/001/2026" required maxlength="100">
+                                        <small class="text-muted">Nomor laporan hasil pemeriksaan/pengujian dari
+                                            PJK3. Akan tampil otomatis saat pengawas mengisi LHA.</small>
+                                    </div>
+
                                     @foreach ($dokumenKeys as $key => $label)
                                         <div class="border rounded p-3 mb-3">
                                             <label class="form-label fw-bold">{{ $label }} <span

@@ -75,11 +75,14 @@ class Pjk3SuketTest extends TestCase
             ->assertOk()
             ->assertSee('Kode perusahaan yang diperiksa')
             ->assertSee('Tambah baris alat')
+            ->assertSee('Nomor LHPP PJK3')
             ->assertDontSee('PT Perusahaan Diuji')
             ->assertDontSee('Pilih perusahaan yang sudah punya akun');
 
         $this->actingAs($pjk3)
-            ->postJson(route('pengawasan.suket.penyedia.pengajuan.store'), $this->payload($kode->kode, $kategori->id))
+            ->postJson(route('pengawasan.suket.penyedia.pengajuan.store'), $this->payload($kode->kode, $kategori->id, [
+                'nomor_lhpp_pjk3' => 'LHPP/PJK3/88/2026',
+            ]))
             ->assertOk()
             ->assertJson(['success' => true]);
 
@@ -89,6 +92,7 @@ class Pjk3SuketTest extends TestCase
         $this->assertSame('Diajukan', $suket->statusLabel());
         $this->assertSame(1, $suket->perangkat()->count());
         $this->assertSame('Lift Gedung A', $suket->perangkat()->first()?->nama);
+        $this->assertSame('LHPP/PJK3/88/2026', $suket->nilaiLhpp('nomor_lhpp_pjk3'));
 
         $this->actingAs($pjk3)
             ->get(route('pengawasan.suket.penyedia.pengajuan.show', $suket->id))
@@ -148,6 +152,12 @@ class Pjk3SuketTest extends TestCase
             ->assertOk()
             ->assertSee('TTD Pws', false)
             ->assertSee('Disposisi', false);
+
+        $this->actingAs($pengawas)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('LHPP/PJK3/88/2026')
+            ->assertSee('Nomor LHPP PJK3');
 
         $this->actingAs($pengawas)
             ->postJson(route('pengawasan.suket.admin.analisis', $suket->id), $this->payloadAnalisis([
@@ -449,7 +459,7 @@ class Pjk3SuketTest extends TestCase
             ->postJson(route('pengawasan.suket.admin.disposisi', $suket->id), ['pengawas_id' => $pengawas->id])
             ->assertOk();
 
-        $this->actingAs($pengawas)
+        $halaman = $this->actingAs($pengawas)
             ->get(route('pengawasan.suket.admin.show', $suket->id))
             ->assertOk()
             ->assertSee('2 alat')
@@ -458,6 +468,11 @@ class Pjk3SuketTest extends TestCase
             ->assertSee('ABB')
             ->assertSee('MSA')
             ->assertSee('Tambah baris objek');
+
+        $halaman->assertSee('name="uji[0][perangkat_index]"', false)
+            ->assertSee('name="uji[1][perangkat_index]"', false)
+            ->assertSee('value="0"', false)
+            ->assertSee('value="1"', false);
     }
 
     public function test_tidak_layak_also_creates_suket_draft(): void
@@ -828,6 +843,7 @@ class Pjk3SuketTest extends TestCase
         return array_merge([
             'kode' => $kode,
             'kategori_id' => $kategoriId,
+            'nomor_lhpp_pjk3' => 'LHPP-PJK3-001',
             'perangkat' => [
                 [
                     'jenis_id' => $jenis->id,

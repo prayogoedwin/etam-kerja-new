@@ -250,7 +250,7 @@
                                     <input type="text" name="nomor_lhpp_pjk3" class="form-control"
                                         value="{{ $lhppForm['nomor_lhpp_pjk3'] }}" required>
                                 </div>
-                                <p class="small text-muted">Setiap item uji dikaitkan ke objek di tabel atas.</p>
+                                <p class="small text-muted">Setiap objek di tabel atas otomatis punya minimal satu baris uji. Tambah item uji jika satu objek perlu lebih dari satu pengujian.</p>
                                 <div class="table-responsive mb-2">
                                     <table class="table table-bordered table-sm" id="tabelUji">
                                         <thead>
@@ -569,13 +569,34 @@
                     '][lokasi]" class="form-control form-control-sm" placeholder="Control Room"></td><td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm js-hapus-perangkat">&times;</button></td></tr>';
             }
 
-            function ujiRowHtml(uIndex) {
+            function nextUjiIndex() {
+                var max = -1;
+                $('#tabelUji tbody tr').each(function() {
+                    var name = $(this).find('select.js-uji-perangkat').attr('name') || '';
+                    var match = name.match(/uji\[(\d+)\]/);
+                    if (match) {
+                        max = Math.max(max, parseInt(match[1], 10));
+                    }
+                });
+                return max + 1;
+            }
+
+            function ujiRowHtml(uIndex, perangkatIndex) {
                 var options = '';
+                var firstIndex = null;
+                var selected = perangkatIndex != null ? String(perangkatIndex) : null;
                 $('#daftarPerangkat .js-perangkat').each(function() {
                     var $row = $(this);
-                    options += '<option value="' + $row.attr('data-index') + '">' + $('<div>').text(labelPerangkat(
-                        $row)).html() + '</option>';
+                    var idx = String($row.attr('data-index'));
+                    if (firstIndex === null) {
+                        firstIndex = idx;
+                    }
+                    options += '<option value="' + idx + '"' + (selected === idx ? ' selected' : '') + '>' +
+                        $('<div>').text(labelPerangkat($row)).html() + '</option>';
                 });
+                if (selected === null && firstIndex !== null) {
+                    options = options.replace('value="' + firstIndex + '"', 'value="' + firstIndex + '" selected');
+                }
                 return '<tr><td><select name="uji[' + uIndex +
                     '][perangkat_index]" class="form-control form-control-sm js-uji-perangkat">' + options +
                     '</select></td><td><input type="text" name="uji[' + uIndex +
@@ -585,8 +606,28 @@
                     '][hasil]" class="form-control form-control-sm"></td><td><button type="button" class="btn btn-outline-danger btn-sm js-hapus-baris">&times;</button></td></tr>';
             }
 
+            function syncUjiRowsDenganPerangkat() {
+                var indexes = [];
+                $('#daftarPerangkat .js-perangkat').each(function() {
+                    indexes.push(String($(this).attr('data-index')));
+                });
+                var covered = {};
+                $('.js-uji-perangkat').each(function() {
+                    covered[String($(this).val())] = true;
+                });
+                indexes.forEach(function(idx) {
+                    if (!covered[idx]) {
+                        var $row = $(ujiRowHtml(nextUjiIndex(), idx));
+                        $('#tabelUji tbody').append($row);
+                        $row.find('.js-uji-perangkat').val(idx);
+                    }
+                });
+                refreshUjiPerangkatOptions();
+            }
+
             filterJenisByKategori();
             nomorUlang();
+            syncUjiRowsDenganPerangkat();
             $('#ahli_k3_kategori_id').on('change', filterJenisByKategori);
 
             $(document).on('change', '.js-jenis-perangkat', function() {
@@ -613,12 +654,24 @@
             });
 
             $(document).on('click', '.js-hapus-perangkat', function() {
+                var $row = $(this).closest('.js-perangkat');
+                var idx = String($row.attr('data-index'));
                 if ($('#daftarPerangkat .js-perangkat').length > 1) {
-                    $(this).closest('.js-perangkat').remove();
+                    $row.remove();
+                    $('.js-uji-perangkat').filter(function() {
+                        return String($(this).val()) === idx;
+                    }).each(function() {
+                        var $tr = $(this).closest('tr');
+                        if ($('#tabelUji tbody tr').length > 1) {
+                            $tr.remove();
+                        } else {
+                            $tr.find('input, select').val('');
+                        }
+                    });
                     nomorUlang();
-                    refreshUjiPerangkatOptions();
+                    syncUjiRowsDenganPerangkat();
                 } else {
-                    $(this).closest('.js-perangkat').find('input, select').val('');
+                    $row.find('input, select').val('');
                     refreshUjiPerangkatOptions();
                 }
             });
@@ -631,11 +684,12 @@
                 $baru.find('.js-nama-perangkat').val('');
                 filterJenisByKategori();
                 nomorUlang();
+                syncUjiRowsDenganPerangkat();
             });
 
             $('#btnTambahUji').on('click', function() {
-                var uIndex = $('#tabelUji tbody tr').length;
-                $('#tabelUji tbody').append(ujiRowHtml(uIndex));
+                $('#tabelUji tbody').append(ujiRowHtml(nextUjiIndex()));
+                refreshUjiPerangkatOptions();
             });
 
             $('#formAnalisis').on('submit', function(e) {

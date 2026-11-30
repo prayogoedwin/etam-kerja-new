@@ -25,6 +25,7 @@
                 <p><strong>Nama alat:</strong> {{ $suket->nama_alat }}</p>
                 <p><strong>Lokasi:</strong> {{ $suket->lokasi_alat }}</p>
                 <p><strong>Status:</strong> {{ $suket->statusLabel((bool) ($timelineAdmin ?? false)) }}</p>
+                <p><strong>Nomor LHPP PJK3:</strong> {{ $suket->nilaiLhpp('nomor_lhpp_pjk3') ?: '-' }}</p>
                 <p><strong>Nomor suket:</strong> {{ $suket->nomor_suket ?? '-' }}</p>
                 <p><strong>Hasil:</strong>
                     @if ($suket->is_layak === null)
