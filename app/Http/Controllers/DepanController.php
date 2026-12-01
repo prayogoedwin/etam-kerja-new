@@ -343,6 +343,23 @@ class DepanController extends Controller
         return view('depan.depan_lowongan_detail', compact('lowongan', 'userPenyedia'));
     }
 
+    public function lowongan_daftar(string $id)
+    {
+        $id = decode_url($id);
+        Lowongan::query()
+            ->whereNull('deleted_at')
+            ->where('status_id', 1)
+            ->findOrFail($id);
+
+        $target = route('lowongan.pencari.index', ['lamar' => $id]);
+
+        if (! Auth::check()) {
+            return redirect()->guest(route('login'));
+        }
+
+        return redirect()->to($target);
+    }
+
     public function daftar_akun(Request $request)
     {
         // dd($request->all());

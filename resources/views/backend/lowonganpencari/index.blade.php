@@ -379,6 +379,14 @@
             }
             return angka.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
         }
+
+        $(function() {
+            var params = new URLSearchParams(window.location.search);
+            var lamarId = params.get('lamar');
+            if (lamarId) {
+                showEditModal(lamarId);
+            }
+        });
     </script>
 
 

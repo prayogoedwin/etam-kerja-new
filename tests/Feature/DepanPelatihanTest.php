@@ -55,7 +55,8 @@ class DepanPelatihanTest extends TestCase
 
         $this->get(route('depan.pelatihan', ['blk_id' => $blk->id]))
             ->assertOk()
-            ->assertSee('Pelatihan Las Publik');
+            ->assertSee('Pelatihan Las Publik')
+            ->assertSee('pelatihan-poster-mask', false);
 
         $this->get(route('depan.pelatihan.show', ['id' => encode_url($aktif->id)]))
             ->assertOk()

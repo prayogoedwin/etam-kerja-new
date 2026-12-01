@@ -37,11 +37,11 @@
                             <table class="table">
                                 <tr>
                                     <th>Perusahaan</th>
-                                    <th>{{ $userPenyedia->name }}</th>
+                                    <th>{{ $userPenyedia->name ?? '-' }}</th>
                                 </tr>
                                 <tr>
                                     <th>Alamat Perusahaan</th>
-                                    <th>{{ $userPenyedia->alamat }}</th>
+                                    <th>{{ $userPenyedia->alamat ?? '-' }}</th>
                                 </tr>
                                 <tr>
                                     <th>Judul Lowongan</th>
@@ -56,6 +56,10 @@
                                     <th>Rp. {{ number_format($lowongan->kisaran_gaji, 0, ',', '.') }}</th>
                                 </tr>
                             </table>
+                            <div class="mt-4">
+                                <a href="{{ route('depan.lowongan.daftar', ['id' => encode_url($lowongan->id)]) }}"
+                                    class="btn btn-success">Daftar</a>
+                            </div>
                         </div>
                     </div>
                     <!-- End Single Widget -->

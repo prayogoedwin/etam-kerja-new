@@ -84,6 +84,7 @@ Route::get('/depan/lowongan-kerja-disabilitas', [DepanController::class, 'lowong
 Route::get('depan/lowongan-magang', [DepanController::class, 'lowongan_magang'])->name('depan.lowongan-magang');
 Route::get('depan/lowongan-magang-pemerintah', [DepanController::class, 'lowongan_magang_pemerintah'])->name('depan.lowongan-magang-pemerintah');
 Route::get('/depan/lowongan-detail/{id}', [DepanController::class, 'lowongan_show'])->name('lowongan.show');
+Route::get('/depan/lowongan-detail/{id}/daftar', [DepanController::class, 'lowongan_daftar'])->name('depan.lowongan.daftar');
 Route::get('/depan/infografis', [DepanController::class, 'infografis']);
 Route::get('/depan/galeri', [DepanController::class, 'galeri']);
 Route::get('/depan/jobfair', [DepanController::class, 'jobfair']);

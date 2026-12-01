@@ -35,9 +35,8 @@
                         <h4 class="widget-title">{{ $pelatihan->nama_pelatihan }}</h4>
                         <div class="content">
                             @if ($posterUrl)
-                                <div class="mb-4 text-center">
-                                    <img src="{{ $posterUrl }}" alt="Poster {{ $pelatihan->nama_pelatihan }}"
-                                        style="max-width: 100%; height: auto; border-radius: 8px;">
+                                <div class="pelatihan-poster-detail mb-4">
+                                    <img src="{{ $posterUrl }}" alt="Poster {{ $pelatihan->nama_pelatihan }}">
                                 </div>
                             @endif
                             <table class="table">

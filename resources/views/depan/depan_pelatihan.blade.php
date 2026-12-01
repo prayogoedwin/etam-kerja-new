@@ -70,8 +70,8 @@
             <div class="row" style="padding-top:50px">
                 @forelse ($pelatihan as $item)
                     <div class="col-xl-4 col-md-6 single-item mb-4">
-                        <div class="loker-card-modern">
-                            <div class="loker-logo-wrapper">
+                        <div class="loker-card-modern pelatihan-card">
+                            <div class="pelatihan-poster-mask">
                                 @php
                                     $posterList = null;
                                     if (filled($item->poster) && \Illuminate\Support\Facades\Storage::disk('public')->exists($item->poster)) {
@@ -80,6 +80,7 @@
                                 @endphp
                                 <img src="{{ $posterList ?: asset('assets/etam_fe/images/default/logo-perusahaan.png') }}"
                                     alt="{{ $item->nama_pelatihan }}"
+                                    loading="lazy"
                                     onerror="this.onerror=null; this.src='{{ asset('assets/etam_fe/images/default/logo-perusahaan.png') }}';">
                             </div>
 
