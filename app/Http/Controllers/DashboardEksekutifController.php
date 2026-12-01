@@ -10,12 +10,14 @@ use App\Models\Lowongan;
 use App\Models\Pengawasan\Pjk3\EtamPjk3Ajuan;
 use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
 use App\Models\UserBkk;
+use App\Models\UserIntegrasi;
 use App\Models\UserPencari;
 use App\Models\UserPenyedia;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardEksekutifController extends Controller
 {
@@ -40,10 +42,89 @@ class DashboardEksekutifController extends Controller
             'pp' => $this->getPpStats(),
             'pjk3' => $this->getPjk3Stats(),
             'suket' => $this->getSuketStats(),
+            'top_integrasi' => $this->getTopIntegrasi(),
             'generated_at' => now()->format('d M Y H:i:s'),
         ];
 
         return view('dashboard-eksekutif', $data);
+    }
+
+    /**
+     * Top 5 user integrasi by volume pencari + perusahaan + lowongan.
+     *
+     * @return Collection<int, object{id:int,username:string,keterangan:?string,pencari:int,perusahaan:int,lowongan:int,total:int}>
+     */
+    private function getTopIntegrasi(): Collection
+    {
+        $users = UserIntegrasi::query()
+            ->whereNull('deleted_at')
+            ->get(['id', 'username', 'keterangan']);
+
+        if ($users->isEmpty()) {
+            return collect();
+        }
+
+        $ids = $users->pluck('id');
+
+        $pencariCounts = DB::table('users_pencari')
+            ->whereNull('deleted_at')
+            ->whereIn('id_integration', $ids)
+            ->select('id_integration', DB::raw('COUNT(*) as total'))
+            ->groupBy('id_integration')
+            ->pluck('total', 'id_integration');
+
+        $perusahaanCounts = DB::table('users_penyedia')
+            ->whereNull('deleted_at')
+            ->whereIn('id_integration', $ids)
+            ->select('id_integration', DB::raw('COUNT(*) as total'))
+            ->groupBy('id_integration')
+            ->pluck('total', 'id_integration');
+
+        $lowonganCounts = collect();
+        if (Schema::hasColumn('etam_lowongan', 'id_integration')) {
+            $lowonganCounts = DB::table('etam_lowongan as l')
+                ->leftJoin('users_penyedia as p', function ($join) {
+                    $join->on('p.user_id', '=', 'l.posted_by')
+                        ->whereNull('p.deleted_at');
+                })
+                ->whereNull('l.deleted_at')
+                ->where(function ($q) use ($ids) {
+                    $q->whereIn('l.id_integration', $ids)
+                        ->orWhereIn('p.id_integration', $ids);
+                })
+                ->selectRaw('COALESCE(l.id_integration, p.id_integration) as id_integration, COUNT(DISTINCT l.id) as total')
+                ->groupByRaw('COALESCE(l.id_integration, p.id_integration)')
+                ->pluck('total', 'id_integration');
+        } else {
+            $lowonganCounts = DB::table('etam_lowongan as l')
+                ->join('users_penyedia as p', 'p.user_id', '=', 'l.posted_by')
+                ->whereNull('l.deleted_at')
+                ->whereNull('p.deleted_at')
+                ->whereIn('p.id_integration', $ids)
+                ->select('p.id_integration', DB::raw('COUNT(DISTINCT l.id) as total'))
+                ->groupBy('p.id_integration')
+                ->pluck('total', 'id_integration');
+        }
+
+        return $users
+            ->map(function ($user) use ($pencariCounts, $perusahaanCounts, $lowonganCounts) {
+                $pencari = (int) ($pencariCounts[$user->id] ?? 0);
+                $perusahaan = (int) ($perusahaanCounts[$user->id] ?? 0);
+                $lowongan = (int) ($lowonganCounts[$user->id] ?? 0);
+
+                return (object) [
+                    'id' => (int) $user->id,
+                    'username' => $user->username,
+                    'keterangan' => $user->keterangan,
+                    'pencari' => $pencari,
+                    'perusahaan' => $perusahaan,
+                    'lowongan' => $lowongan,
+                    'total' => $pencari + $perusahaan + $lowongan,
+                ];
+            })
+            ->sortByDesc('total')
+            ->take(5)
+            ->values();
     }
 
     /**

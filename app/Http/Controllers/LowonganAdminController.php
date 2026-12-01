@@ -9,6 +9,7 @@ use App\Models\UserIntegrasi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;  // Mengimpor DataTables
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
 
 class LowonganAdminController extends Controller
@@ -26,13 +27,20 @@ class LowonganAdminController extends Controller
 
             // $lokers = LowonganAdmin::select('id', 'judul_lowongan', 'tanggal_start', 'tanggal_end', 'deskripsi');
 
-            $lokers = LowonganAdmin::with([
+            $hasLowonganIntegration = Schema::hasColumn('etam_lowongan', 'id_integration');
+
+            $with = [
                 'user:id,name,email,whatsapp',
-                'user.penyedia:id,name,id_kota,id_integration',
-                'progress', // Hanya panggil relasi tanpa filter di sini
-                'penyedia:id,user_id,name,id_kota,id_integration', // Tambahkan relasi penyedia
-                'integrasi:id,username,keterangan',
-            ])
+                'user.penyedia:id,user_id,name,id_kota,id_integration',
+                'progress',
+                'penyedia:id,user_id,name,id_kota,id_integration',
+                'penyedia.integrasi:id,username,keterangan',
+            ];
+            if ($hasLowonganIntegration) {
+                $with[] = 'integrasi:id,username,keterangan';
+            }
+
+            $lokers = LowonganAdmin::with($with)
             // ->where('tipe_lowongan', 0) // lowongan umum, bukan bkk, bukan job fair
                 ->whereIn('tipe_lowongan', [0, 3]) // lowongan umu, lowongan magang mandiri
                 ->whereHas('progress', function ($query) {
@@ -56,19 +64,26 @@ class LowonganAdminController extends Controller
 
             if ($request->filled('id_integration')) {
                 if ($request->id_integration === 'none') {
-                    $lokers->where(function ($q) {
-                        $q->whereNull('id_integration')
-                            ->whereDoesntHave('penyedia', function ($pq) {
-                                $pq->whereNotNull('id_integration');
-                            });
+                    $lokers->where(function ($q) use ($hasLowonganIntegration) {
+                        if ($hasLowonganIntegration) {
+                            $q->whereNull('etam_lowongan.id_integration');
+                        }
+                        $q->where(function ($inner) {
+                            $inner->whereDoesntHave('penyedia')
+                                ->orWhereHas('penyedia', function ($pq) {
+                                    $pq->whereNull('id_integration');
+                                });
+                        });
                     });
                 } else {
                     $idIntegration = $request->id_integration;
-                    $lokers->where(function ($q) use ($idIntegration) {
-                        $q->where('id_integration', $idIntegration)
-                            ->orWhereHas('penyedia', function ($pq) use ($idIntegration) {
-                                $pq->where('id_integration', $idIntegration);
-                            });
+                    $lokers->where(function ($q) use ($idIntegration, $hasLowonganIntegration) {
+                        $q->whereHas('penyedia', function ($pq) use ($idIntegration) {
+                            $pq->where('id_integration', $idIntegration);
+                        });
+                        if ($hasLowonganIntegration) {
+                            $q->orWhere('etam_lowongan.id_integration', $idIntegration);
+                        }
                     });
                 }
             }
@@ -76,11 +91,14 @@ class LowonganAdminController extends Controller
             return DataTables::of($lokers)
                 ->addIndexColumn()
                 ->addColumn('integrasi_label', function ($loker) {
-                    $id = $loker->id_integration ?: ($loker->penyedia->id_integration ?? null);
+                    $id = $loker->id_integration
+                        ?: ($loker->penyedia->id_integration ?? null);
+                    $model = $loker->integrasi
+                        ?: ($loker->penyedia->integrasi ?? null);
 
                     return UserIntegrasi::labelFor(
                         $id ? (int) $id : null,
-                        $loker->integrasi
+                        $model
                     );
                 })
                 ->addColumn('options', function ($loker) {

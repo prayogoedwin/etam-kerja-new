@@ -154,10 +154,52 @@ class DataIntegrasiFilterTest extends TestCase
 
         $lowonganAjax = $this->actingAs($this->admin)
             ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
-            ->get(route('lowongan.admin.index', ['id_integration' => $this->integrasi->id]))
+            ->get(route('lowongan.admin.index', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 50,
+                'id_integration' => $this->integrasi->id,
+            ]))
             ->assertOk();
 
         $judul = collect($lowonganAjax->json('data'))->pluck('judul_lowongan');
         $this->assertTrue($judul->contains('Lowongan Integrasi Filter'));
+
+        // Lowongan lama: id_integration hanya di perusahaan
+        Lowongan::create([
+            'jabatan_id' => 1,
+            'sektor_id' => 1,
+            'tanggal_start' => now()->toDateString(),
+            'tanggal_end' => now()->addDays(10)->toDateString(),
+            'judul_lowongan' => 'Lowongan Via Penyedia Saja',
+            'kabkota_id' => 6472,
+            'lokasi_penempatan_text' => 'Samarinda',
+            'kisaran_gaji' => 3000000,
+            'jumlah_pria' => 1,
+            'jumlah_wanita' => 1,
+            'deskripsi' => 'Tanpa id di lowongan',
+            'pendidikan_id' => 3,
+            'jurusan_id' => 1,
+            'marital_id' => '1',
+            'tipe_lowongan' => 0,
+            'status_id' => 0,
+            'posted_by' => $user->id,
+            'id_integration' => null,
+        ]);
+
+        $viaPenyedia = $this->actingAs($this->admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('lowongan.admin.index', [
+                'draw' => 1,
+                'start' => 0,
+                'length' => 50,
+                'id_integration' => $this->integrasi->id,
+            ]))
+            ->assertOk();
+
+        $judulVia = collect($viaPenyedia->json('data'))->pluck('judul_lowongan');
+        $this->assertTrue($judulVia->contains('Lowongan Via Penyedia Saja'));
+        $labels = collect($viaPenyedia->json('data'))->pluck('integrasi_label');
+        $this->assertTrue($labels->contains(fn ($v) => str_contains((string) $v, $this->integrasi->username)));
     }
 }
