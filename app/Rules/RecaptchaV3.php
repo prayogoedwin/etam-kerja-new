@@ -31,9 +31,11 @@ class RecaptchaV3 implements ValidationRule
         }
 
         try {
+            $verifyUrl = config('services.recaptcha.verify_url', 'https://www.recaptcha.net/recaptcha/api/siteverify');
+
             $response = Http::asForm()
                 ->timeout(8)
-                ->post('https://www.google.com/recaptcha/api/siteverify', [
+                ->post($verifyUrl, [
                     'secret' => config('services.recaptcha.secret_key'),
                     'response' => $value,
                     'remoteip' => request()->ip(),

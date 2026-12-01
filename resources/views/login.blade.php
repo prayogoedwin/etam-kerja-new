@@ -53,7 +53,9 @@
             color: #555;
         }
     </style>
-    <script src="https://www.google.com/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
+    @unless (config('services.recaptcha.skip'))
+        <script src="{{ rtrim(config('services.recaptcha.js_host'), '/') }}/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
+    @endunless
 </head>
 
 <body>
@@ -132,24 +134,51 @@
             });
         });
 
-        const RECAPTCHA_SITE_KEY = '{{ config('services.recaptcha.site_key') }}';
+        const RECAPTCHA_SKIP = @json((bool) config('services.recaptcha.skip'));
+        const RECAPTCHA_SITE_KEY = @json(config('services.recaptcha.site_key'));
+
+        function waitForGrecaptcha(timeoutMs) {
+            return new Promise(function(resolve, reject) {
+                if (typeof grecaptcha !== 'undefined') {
+                    resolve(grecaptcha);
+                    return;
+                }
+
+                var started = Date.now();
+                var timer = setInterval(function() {
+                    if (typeof grecaptcha !== 'undefined') {
+                        clearInterval(timer);
+                        resolve(grecaptcha);
+                        return;
+                    }
+                    if (Date.now() - started >= timeoutMs) {
+                        clearInterval(timer);
+                        reject(new Error('timeout'));
+                    }
+                }, 200);
+            });
+        }
 
         $('#loginForm').on('submit', function(e) {
             e.preventDefault();
-            let form = this;
+            var form = this;
 
-            if (typeof grecaptcha === 'undefined') {
-                alert('reCAPTCHA belum siap. Coba beberapa detik lagi.');
+            if (RECAPTCHA_SKIP) {
+                form.submit();
                 return;
             }
 
-            grecaptcha.ready(function() {
-                grecaptcha.execute(RECAPTCHA_SITE_KEY, {action: 'login'}).then(function(token) {
-                    $('#recaptcha_token').val(token);
-                    form.submit();
-                }).catch(function() {
-                    alert('Gagal memuat reCAPTCHA. Periksa koneksi lalu coba lagi.');
+            waitForGrecaptcha(8000).then(function(grecaptchaApi) {
+                grecaptchaApi.ready(function() {
+                    grecaptchaApi.execute(RECAPTCHA_SITE_KEY, {action: 'login'}).then(function(token) {
+                        $('#recaptcha_token').val(token);
+                        form.submit();
+                    }).catch(function() {
+                        alert('Gagal memuat reCAPTCHA. Periksa koneksi ke Google lalu coba lagi.');
+                    });
                 });
+            }).catch(function() {
+                alert('reCAPTCHA tidak terhubung (google/recaptcha.net). Coba refresh, nonaktifkan pemblokir, atau hubungi admin.');
             });
         });
     </script>

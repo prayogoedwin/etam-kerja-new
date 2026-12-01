@@ -34,7 +34,11 @@ return [
     'recaptcha' => [
         'site_key' => env('RECAPTCHA_SITE_KEY'),
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
-        'skip' => env('RECAPTCHA_SKIP', false),
+        // Cast boolean: env("false") is string and truthy without filter_var.
+        'skip' => filter_var(env('RECAPTCHA_SKIP', false), FILTER_VALIDATE_BOOLEAN),
+        // google.com often slow/blocked on some networks; recaptcha.net is Google's mirror.
+        'js_host' => env('RECAPTCHA_JS_HOST', 'https://www.recaptcha.net'),
+        'verify_url' => env('RECAPTCHA_VERIFY_URL', 'https://www.recaptcha.net/recaptcha/api/siteverify'),
     ],
 
     'slack' => [
