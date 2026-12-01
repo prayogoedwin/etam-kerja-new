@@ -123,4 +123,16 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Site front maintenance (beranda only)
+    |--------------------------------------------------------------------------
+    |
+    | When true, the public homepage (/) shows a maintenance page.
+    | Login, dapur, and other depan routes remain available.
+    |
+    */
+
+    'site_maintenance' => (bool) env('SITE_MAINTENANCE', false),
+
 ];

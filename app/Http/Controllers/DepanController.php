@@ -26,7 +26,10 @@ class DepanController extends Controller
     // index
     public function index()
     {
-        // return view('depan.depan_index');
+        if (config('app.site_maintenance')) {
+            return view('depan.depan_maintenance');
+        }
+
         $faq = EtamFaq::all();
         $beritaTerbaru = EtamBerita::select('id', 'name', 'cover', 'status')
             ->where('status', 1)
@@ -48,8 +51,6 @@ class DepanController extends Controller
         $pencari = UserPencari::whereNull('deleted_at')->count();
         $lowongan = Lowongan::where('status_id', 1)->whereNull('deleted_at')->count();
         $penyedia = UserPenyedia::whereNull('deleted_at')->count();
-
-        // dd($lowonganDisetujui15->toArray());
 
         // Mengirim faq ke view depan_index
         return view('depan.depan_index', compact('faq', 'beritaTerbaru', 'lowonganDisetujui15', 'pencari', 'lowongan', 'penyedia'));
