@@ -20,6 +20,7 @@ use App\Models\UserPenyedia;
 use App\Services\Blk\BlkSertifikatKelulusanService;
 use App\Services\Tte\TteQueue;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -51,13 +52,20 @@ class BlkModuleTest extends TestCase
             'email' => 'blk.test@example.com',
             'whatsapp' => '081234567890',
             'alamat_lengkap' => 'Jl. Test',
+            'bkk_id' => null,
         ]);
 
         $response->assertOk()->assertJson(['success' => true]);
         $this->assertDatabaseHas('etam_blk', [
             'nama_lembaga' => 'BLK Test Samarinda',
             'tipe_lembaga' => 1,
+            'bkk_id' => null,
         ]);
+
+        $blk = EtamBlk::where('nama_lembaga', 'BLK Test Samarinda')->first();
+        $this->assertTrue(Schema::hasColumn('etam_blk', 'bkk_id'));
+        $blk->update(['bkk_id' => null]);
+        $this->assertNull($blk->fresh()->bkk_id);
     }
 
     public function test_admin_kabkota_cannot_crud_daftar_blk(): void
@@ -415,18 +423,30 @@ class BlkModuleTest extends TestCase
             'role' => 'kepala-balai',
         ])->assertOk()->assertJson(['success' => false]);
 
+        $updatedEmail = 'petugas.updated.'.uniqid().'@example.com';
         $this->actingAs($admin)
-            ->putJson(route('blk.users.update', 1), [
-                'name' => 'X',
-                'email' => 'x@example.com',
-                'whatsapp' => '08111',
-                'tipe_akun' => 3,
+            ->putJson(route('blk.users.update', $created->id), [
+                'name' => 'Petugas BLK Updated',
+                'email' => $updatedEmail,
+                'whatsapp' => $created->whatsapp,
+                'role' => 'admin-balai',
             ])
-            ->assertStatus(403);
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $created->id,
+            'name' => 'Petugas BLK Updated',
+            'email' => $updatedEmail,
+        ]);
+        $this->assertTrue($created->fresh()->hasRole('admin-balai'));
 
         $this->actingAs($admin)
-            ->deleteJson(route('blk.users.destroy', 1))
-            ->assertStatus(403);
+            ->deleteJson(route('blk.users.destroy', $created->id))
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->assertSoftDeleted('users', ['id' => $created->id]);
     }
 
     public function test_admin_balai_only_lists_users_of_own_blk(): void

@@ -176,6 +176,10 @@ class UserBlkController extends Controller
             abort(403);
         }
 
+        if ($this->isBlkBalaiAdmin()) {
+            return $this->showBalaiStaff($id);
+        }
+
         $data = UserBlk::with(['user:id,name,email,whatsapp,nik'])->findOrFail($id);
 
         if ((int) $data->tipe_akun !== UserBlk::TIPE_ALL && ! $this->canAccessBlk((int) $data->blk_id)) {
@@ -189,6 +193,10 @@ class UserBlkController extends Controller
     {
         if (! $this->canMutateBlkUsers()) {
             abort(403);
+        }
+
+        if ($this->isBlkBalaiAdmin()) {
+            return $this->updateBalaiStaff($request, $id);
         }
 
         $data = UserBlk::findOrFail($id);
@@ -234,6 +242,10 @@ class UserBlkController extends Controller
             abort(403);
         }
 
+        if ($this->isBlkBalaiAdmin()) {
+            return $this->destroyBalaiStaff($id);
+        }
+
         try {
             $admin = UserBlk::findOrFail($id);
             if ((int) $admin->tipe_akun !== UserBlk::TIPE_ALL && ! $this->canAccessBlk((int) $admin->blk_id)) {
@@ -264,8 +276,13 @@ class UserBlkController extends Controller
         }
 
         try {
-            $admin = UserBlk::findOrFail($id);
-            $user = User::findOrFail($admin->user_id);
+            if ($this->isBlkBalaiAdmin()) {
+                $user = $this->findBalaiStaffUser($id);
+            } else {
+                $admin = UserBlk::findOrFail($id);
+                $user = User::findOrFail($admin->user_id);
+            }
+
             $user->update([
                 'password' => bcrypt($user->email),
             ]);
@@ -325,11 +342,109 @@ class UserBlkController extends Controller
 
                 return $roleLabels[$role] ?? $role ?? '-';
             })
-            ->addColumn('options', function () {
-                return '-';
+            ->addColumn('options', function (User $data) {
+                return '
+                    <button class="btn btn-warning btn-sm" onclick="confirmReset('.$data->id.')">Reset Password</button>
+                    <button class="btn btn-primary btn-sm" onclick="showEditModal('.$data->id.')">Edit</button>
+                    <button class="btn btn-danger btn-sm" onclick="confirmDelete('.$data->id.')">Hapus</button>
+                ';
             })
             ->rawColumns(['options'])
             ->make(true);
+    }
+
+    private function showBalaiStaff(string $id)
+    {
+        $user = $this->findBalaiStaffUser($id);
+        $role = $user->roles->first()?->name;
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'whatsapp' => $user->whatsapp,
+                'nik' => $user->nik,
+                'role' => $role,
+                'user' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'whatsapp' => $user->whatsapp,
+                    'nik' => $user->nik,
+                ],
+            ],
+        ]);
+    }
+
+    private function updateBalaiStaff(Request $request, string $id)
+    {
+        $user = $this->findBalaiStaffUser($id);
+        $allowedRoles = array_keys($this->balaiStaffCreateRoles());
+
+        $request->merge(['nik' => User::nikDariInput($request->input('nik'))]);
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email,'.$user->id,
+            'whatsapp' => 'required|string|max:20|unique:users,whatsapp,'.$user->id,
+            'nik' => User::aturanNik($user->id),
+            'role' => 'required|in:'.implode(',', $allowedRoles),
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'errors' => $validator->errors()]);
+        }
+
+        $user->update([
+            'name' => $request->name,
+            'email' => $request->email,
+            'whatsapp' => $request->whatsapp,
+            'nik' => $request->nik,
+        ]);
+        $user->syncRoles([$request->role]);
+
+        return response()->json(['success' => true, 'message' => 'User BLK berhasil diupdate']);
+    }
+
+    private function destroyBalaiStaff(string $id)
+    {
+        try {
+            $user = $this->findBalaiStaffUser($id);
+
+            if ((int) $user->id === (int) Auth::id()) {
+                return response()->json(['success' => false, 'message' => 'Tidak dapat menghapus akun sendiri']);
+            }
+
+            $user->is_deleted = 1;
+            $user->save();
+            $user->delete();
+
+            return response()->json(['success' => true, 'message' => 'Hapus data berhasil']);
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()]);
+        }
+    }
+
+    private function findBalaiStaffUser(string $id): User
+    {
+        $kodeStruktur = Auth::user()?->kode_struktur;
+        $roleNames = array_keys($this->balaiStaffCreateRoles());
+
+        $user = User::query()
+            ->whereKey($id)
+            ->where('kode_struktur', $kodeStruktur)
+            ->whereHas('roles', function ($query) use ($roleNames) {
+                $query->whereIn('name', $roleNames);
+            })
+            ->with('roles:id,name')
+            ->first();
+
+        if (! $user) {
+            abort(403);
+        }
+
+        return $user;
     }
 
     private function storeBalaiStaff(Request $request)

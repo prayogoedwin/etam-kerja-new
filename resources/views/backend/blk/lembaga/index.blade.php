@@ -37,6 +37,7 @@
                                                 <th>Nama Lembaga</th>
                                                 <th>Tipe</th>
                                                 <th>Kab/Kota</th>
+                                                <th>BKK</th>
                                                 <th>Struktur/Balai</th>
                                                 <th>Email</th>
                                                 <th>Whatsapp</th>
@@ -114,6 +115,18 @@
                                             <option value="">-- Pilih --</option>
                                             @foreach ($kabkota as $item)
                                                 <option value="{{ $item->id }}">{{ $item->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="form-group">
+                                        <label class="form-label">BKK (opsional)</label>
+                                        <select class="form-control" id="bkk_id" name="bkk_id">
+                                            <option value="">-- Tidak diisi --</option>
+                                            @foreach ($bkkOptions as $item)
+                                                <option value="{{ $item->id }}">
+                                                    {{ $item->nama_bkk ?: $item->name }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -215,6 +228,18 @@
                                 </div>
                                 <div class="col-sm-6">
                                     <div class="form-group">
+                                        <label class="form-label">BKK (opsional)</label>
+                                        <select class="form-control" id="edit_bkk_id" name="bkk_id">
+                                            <option value="">-- Tidak diisi --</option>
+                                            @foreach ($bkkOptions as $item)
+                                                <option value="{{ $item->id }}">
+                                                    {{ $item->nama_bkk ?: $item->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <div class="form-group">
                                         <label class="form-label">Struktur / Balai</label>
                                         <select class="form-control" id="edit_kode_struktur" name="kode_struktur">
                                             <option value="">-- Pilih --</option>
@@ -266,6 +291,9 @@
                         data: 'kabkota_nama'
                     },
                     {
+                        data: 'bkk_nama'
+                    },
+                    {
                         data: 'struktur_nama'
                     },
                     {
@@ -296,6 +324,7 @@
                         website: $('#website').val(),
                         instagram: $('#instagram').val(),
                         kabkota_id: $('#kabkota_id').val(),
+                        bkk_id: $('#bkk_id').val(),
                         kode_struktur: $('#kode_struktur').val(),
                         alamat_lengkap: $('#alamat_lengkap').val(),
                         _token: '{{ csrf_token() }}'
@@ -335,6 +364,7 @@
                         website: $('#edit_website').val(),
                         instagram: $('#edit_instagram').val(),
                         kabkota_id: $('#edit_kabkota_id').val(),
+                        bkk_id: $('#edit_bkk_id').val(),
                         kode_struktur: $('#edit_kode_struktur').val(),
                         alamat_lengkap: $('#edit_alamat_lengkap').val(),
                         _token: '{{ csrf_token() }}'
@@ -373,6 +403,7 @@
                     $('#edit_website').val(data.website);
                     $('#edit_instagram').val(data.instagram);
                     $('#edit_kabkota_id').val(data.kabkota_id);
+                    $('#edit_bkk_id').val(data.bkk_id || '');
                     $('#edit_kode_struktur').val(data.kode_struktur);
                     $('#edit_alamat_lengkap').val(data.alamat_lengkap);
                     $('#modal-edit').modal('show');

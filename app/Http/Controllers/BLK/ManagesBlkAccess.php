@@ -150,7 +150,7 @@ trait ManagesBlkAccess
 
     protected function canMutateBlkUsers(): bool
     {
-        return $this->canManageBlkUsers() && ! $this->isBlkBalaiAdmin();
+        return $this->canManageBlkUsers();
     }
 
     protected function canCreatePelatihan(): bool

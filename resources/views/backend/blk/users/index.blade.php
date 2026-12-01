@@ -40,9 +40,7 @@
                                                 <th>NIK</th>
                                                 <th>BLK</th>
                                                 <th>{{ $createOnly ? 'Peran' : 'Tipe Akun' }}</th>
-                                                @unless ($createOnly)
-                                                    <th>Options</th>
-                                                @endunless
+                                                <th>Options</th>
                                             </tr>
                                         </thead>
                                     </table>
@@ -86,7 +84,8 @@
                                 <div class="col-sm-6">
                                     <div class="form-group">
                                         <label class="form-label">NIK</label>
-                                        <input type="text" class="form-control" id="nik" name="nik" inputmode="numeric" maxlength="16">
+                                        <input type="text" class="form-control" id="nik" name="nik" inputmode="numeric"
+                                            maxlength="16">
                                         <small class="text-muted">Opsional. Wajib jika akun ini akan TTE.</small>
                                     </div>
                                 </div>
@@ -113,7 +112,8 @@
                                             <label class="form-label">Tipe Akun</label>
                                             <select class="form-control" id="tipe_akun" name="tipe_akun">
                                                 @foreach ($tipeAkun as $key => $label)
-                                                    <option value="{{ $key }}" @selected($key == 3)>{{ $label }}</option>
+                                                    <option value="{{ $key }}" @selected($key == 3)>{{ $label }}
+                                                    </option>
                                                 @endforeach
                                             </select>
                                         </div>
@@ -140,7 +140,6 @@
             </div>
         </div>
 
-        @unless ($createOnly)
         <div class="modal fade" id="modal-edit" tabindex="-1" role="dialog" aria-hidden="true">
             <div class="modal-dialog modal-lg">
                 <div class="modal-content">
@@ -165,33 +164,48 @@
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">NIK</label>
-                                <input type="text" class="form-control" id="edit_nik" name="nik" inputmode="numeric" maxlength="16">
+                                <input type="text" class="form-control" id="edit_nik" name="nik" inputmode="numeric"
+                                    maxlength="16">
                                 <small class="text-muted">Opsional. Wajib jika akun ini akan TTE.</small>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label">Tipe Akun</label>
-                                <select class="form-control" id="edit_tipe_akun" name="tipe_akun">
-                                    @foreach ($tipeAkun as $key => $label)
-                                        <option value="{{ $key }}">{{ $label }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">BLK</label>
-                                <select class="form-control" id="edit_blk_id" name="blk_id">
-                                    <option value="0">-- Tidak diisi --</option>
-                                    @foreach ($blkOptions as $blk)
-                                        <option value="{{ $blk->id }}">{{ $blk->nama_lembaga }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                            @if ($createOnly)
+                                <div class="mb-3">
+                                    <label class="form-label">Peran</label>
+                                    <select class="form-control" id="edit_role" name="role">
+                                        @foreach ($staffRoles as $roleKey => $label)
+                                            <option value="{{ $roleKey }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">BLK</label>
+                                    <input type="text" class="form-control" value="{{ $blkNama }}" disabled>
+                                </div>
+                            @else
+                                <div class="mb-3">
+                                    <label class="form-label">Tipe Akun</label>
+                                    <select class="form-control" id="edit_tipe_akun" name="tipe_akun">
+                                        @foreach ($tipeAkun as $key => $label)
+                                            <option value="{{ $key }}">{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label">BLK</label>
+                                    <select class="form-control" id="edit_blk_id" name="blk_id">
+                                        <option value="0">-- Tidak diisi --</option>
+                                        @foreach ($blkOptions as $blk)
+                                            <option value="{{ $blk->id }}">{{ $blk->nama_lembaga }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            @endif
                             <button type="submit" class="btn btn-primary">Save Changes</button>
                         </form>
                     </div>
                 </div>
             </div>
         </div>
-        @endunless
     </body>
 @endsection
 
@@ -226,13 +240,11 @@
                     {
                         data: 'tipe_akun_nama'
                     },
-                    @unless ($createOnly)
                     {
                         data: 'options',
                         orderable: false,
                         searchable: false
                     },
-                    @endunless
                 ]
             });
 
@@ -247,10 +259,10 @@
                         whatsapp: $('#whatsapp').val(),
                         nik: $('#nik').val(),
                         @if ($createOnly)
-                        role: $('#role').val(),
+                            role: $('#role').val(),
                         @else
-                        tipe_akun: $('#tipe_akun').val(),
-                        blk_id: $('#blk_id').val(),
+                            tipe_akun: $('#tipe_akun').val(),
+                            blk_id: $('#blk_id').val(),
                         @endif
                         _token: '{{ csrf_token() }}'
                     },
@@ -274,7 +286,6 @@
                 });
             });
 
-            @unless ($createOnly)
             $('#editForm').submit(function(e) {
                 e.preventDefault();
                 var id = $('#editId').val();
@@ -286,8 +297,12 @@
                         email: $('#edit_email').val(),
                         whatsapp: $('#edit_whatsapp').val(),
                         nik: $('#edit_nik').val(),
-                        tipe_akun: $('#edit_tipe_akun').val(),
-                        blk_id: $('#edit_blk_id').val(),
+                        @if ($createOnly)
+                            role: $('#edit_role').val(),
+                        @else
+                            tipe_akun: $('#edit_tipe_akun').val(),
+                            blk_id: $('#edit_blk_id').val(),
+                        @endif
                         _token: '{{ csrf_token() }}'
                     },
                     success: function(response) {
@@ -309,21 +324,23 @@
                     }
                 });
             });
-            @endunless
         });
 
-        @unless ($createOnly)
         function showEditModal(id) {
             $.get('{{ url('dapur/blk/users') }}/' + id, function(response) {
                 if (response.success) {
                     var data = response.data;
                     $('#editId').val(data.id);
-                    $('#edit_name').val(data.user ? data.user.name : '');
-                    $('#edit_email').val(data.user ? data.user.email : '');
-                    $('#edit_whatsapp').val(data.user ? data.user.whatsapp : '');
-                    $('#edit_nik').val(data.user ? (data.user.nik || '') : '');
-                    $('#edit_tipe_akun').val(data.tipe_akun);
-                    $('#edit_blk_id').val(data.blk_id);
+                    $('#edit_name').val(data.user ? data.user.name : (data.name || ''));
+                    $('#edit_email').val(data.user ? data.user.email : (data.email || ''));
+                    $('#edit_whatsapp').val(data.user ? data.user.whatsapp : (data.whatsapp || ''));
+                    $('#edit_nik').val(data.user ? (data.user.nik || '') : (data.nik || ''));
+                    @if ($createOnly)
+                        $('#edit_role').val(data.role || '');
+                    @else
+                        $('#edit_tipe_akun').val(data.tipe_akun);
+                        $('#edit_blk_id').val(data.blk_id);
+                    @endif
                     $('#modal-edit').modal('show');
                 }
             });
@@ -339,7 +356,9 @@
                     },
                     success: function(response) {
                         alert(response.message);
-                        $('#simpletable').DataTable().ajax.reload();
+                        if (response.success) {
+                            $('#simpletable').DataTable().ajax.reload();
+                        }
                     }
                 });
             }
@@ -359,6 +378,5 @@
                 });
             }
         }
-        @endunless
     </script>
 @endpush

@@ -2,42 +2,37 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\User;
-use App\Models\UserPencari;
 use App\Models\UserAdmin;
+use App\Models\UserIntegrasi;
+use App\Models\UserPencari;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Models\Role;
 use Yajra\DataTables\Facades\DataTables;
-use Illuminate\Support\Facades\Validator;
-use Symfony\Component\HttpFoundation\StreamedResponse;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
 
 class UserPencariController extends Controller
 {
-
     public function index(Request $request)
     {
-
 
         if ($request->ajax()) {
             $pencaris = UserPencari::with([
                 'user:id,name,email,whatsapp',
-                'user.roles:id,name'// Ambil data role terkait dengan kolom tertentu
+                'user.roles:id,name', // Ambil data role terkait dengan kolom tertentu
             ]) // Ambil data admin dengan user terkait
                 ->select('id', 'user_id');
 
-
-                    // Tambahkan filter pencarian
-        if (!empty($request->search['value'])) {
-            $searchValue = $request->search['value'];
-            $pencaris->whereHas('user', function ($query) use ($searchValue) {
-                $query->where('name', 'like', "%$searchValue%")
-                      ->orWhere('email', 'like', "%$searchValue%")
-                      ->orWhere('whatsapp', 'like', "%$searchValue%");
-            });
-        }
-
+            // Tambahkan filter pencarian
+            if (! empty($request->search['value'])) {
+                $searchValue = $request->search['value'];
+                $pencaris->whereHas('user', function ($query) use ($searchValue) {
+                    $query->where('name', 'like', "%$searchValue%")
+                        ->orWhere('email', 'like', "%$searchValue%")
+                        ->orWhere('whatsapp', 'like', "%$searchValue%");
+                });
+            }
 
             return DataTables::of($pencaris)
                 ->addIndexColumn()
@@ -64,8 +59,8 @@ class UserPencariController extends Controller
                     //     <button class="btn btn-danger btn-sm" onclick="confirmDelete(' . $pencari->id . ')">Delete</button>
                     // ';
                     return '
-                    <button class="btn btn-warning btn-sm" onclick="confirmReset(' . $pencari->id . ')">Reset Password</button>
-                    <button class="btn btn-danger btn-sm" onclick="confirmDelete(' . $pencari->id . ')">Delete</button>
+                    <button class="btn btn-warning btn-sm" onclick="confirmReset('.$pencari->id.')">Reset Password</button>
+                    <button class="btn btn-danger btn-sm" onclick="confirmDelete('.$pencari->id.')">Delete</button>
                 ';
                 })
                 ->rawColumns(['options'])  // Pastikan menambahkan ini untuk kolom options
@@ -90,86 +85,107 @@ class UserPencariController extends Controller
                 'kecamatan:id,name',
                 'pendidikan:id,name',
                 'jurusan:id,nama',
-                'agama:id,name'
+                'agama:id,name',
+                'integrasi:id,username,keterangan',
             ]);
 
-
-            //Filter for admin-kabkota role
+            // Filter for admin-kabkota role
             if (Auth::user()->roles[0]['name'] === 'admin-kabkota' || Auth::user()->roles[0]['name'] === 'admin-kabkota-officer') {
                 $pencaris->where('id_kota', $userAdmin->kabkota_id);
             }
 
-            //hanya pencari kerja umum
+            // hanya pencari kerja umum
             $pencaris->where('disabilitas', '!=', 1);
 
+            if ($request->filled('id_integration')) {
+                if ($request->id_integration === 'none') {
+                    $pencaris->whereNull('id_integration');
+                } else {
+                    $pencaris->where('id_integration', $request->id_integration);
+                }
+            }
+
             // Tambahkan filter pencarian
-            if (!empty($request->search['value'])) {
+            if (! empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
                 $pencaris->where(function ($query) use ($searchValue) {
                     // Filter berdasarkan user
                     $query->whereHas('user', function ($query) use ($searchValue) {
                         $query->where('name', 'like', "%$searchValue%")
-                              ->orWhere('email', 'like', "%$searchValue%")
-                              ->orWhere('whatsapp', 'like', "%$searchValue%");
+                            ->orWhere('email', 'like', "%$searchValue%")
+                            ->orWhere('whatsapp', 'like', "%$searchValue%");
                     })
                     // Filter berdasarkan provinsi
-                    ->orWhereHas('provinsi', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    })
+                        ->orWhereHas('provinsi', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        })
 
                     // Filter berdasarkan provinsi
-                    ->orWhereHas('kabkota', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    })
+                        ->orWhereHas('kabkota', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        })
 
                      // Filter berdasarkan provinsi
-                     ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    });
+                        ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        })
+                        ->orWhereHas('integrasi', function ($query) use ($searchValue) {
+                            $query->where('username', 'like', "%$searchValue%")
+                                ->orWhere('keterangan', 'like', "%$searchValue%");
+                        });
                 });
             }
 
-
             return DataTables::of($pencaris)
-            ->addIndexColumn()
-            ->editColumn('disabilitas', function ($pencari) {
-                $disbb = '-';
-                if($pencari->disabilitas == 1){
-                    $disbb = 'Ya';
-                }else{
-                    $disbb = 'Tidak';
-                }
-                return $disbb;
-            })
-            ->editColumn('created_at', function ($pencari) {
-                return $pencari->created_at->format('d M Y H:i:s');
-            })
-            ->editColumn('is_diterima', function ($pencari) {
-                $status = '-';
-                if($pencari->is_diterima == 0){
-                    $status = 'Belum Bekerja';
-                }else if($pencari->is_diterima == 1){
-                    $status = 'Sudah Bekerja (Sistem)';
-                }else if($pencari->is_diterima == 2){
-                    $status = 'Sudah Bekerja (Mandiri)';
-                }
-                return $status;
-            })
-            ->addColumn('options', function ($pencari) {
-                return '
+                ->addIndexColumn()
+                ->editColumn('disabilitas', function ($pencari) {
+                    $disbb = '-';
+                    if ($pencari->disabilitas == 1) {
+                        $disbb = 'Ya';
+                    } else {
+                        $disbb = 'Tidak';
+                    }
+
+                    return $disbb;
+                })
+                ->editColumn('created_at', function ($pencari) {
+                    return $pencari->created_at->format('d M Y H:i:s');
+                })
+                ->editColumn('is_diterima', function ($pencari) {
+                    $status = '-';
+                    if ($pencari->is_diterima == 0) {
+                        $status = 'Belum Bekerja';
+                    } elseif ($pencari->is_diterima == 1) {
+                        $status = 'Sudah Bekerja (Sistem)';
+                    } elseif ($pencari->is_diterima == 2) {
+                        $status = 'Sudah Bekerja (Mandiri)';
+                    }
+
+                    return $status;
+                })
+                ->addColumn('integrasi_label', function ($pencari) {
+                    return UserIntegrasi::labelFor(
+                        $pencari->id_integration ? (int) $pencari->id_integration : null,
+                        $pencari->integrasi
+                    );
+                })
+                ->addColumn('options', function ($pencari) {
+                    return '
                     <button class="btn btn-primary btn-sm"
-                        onclick="window.location.href=\'' . url('dapur/ak1/existing') . '?ktp=' . $pencari->ktp . '\'">
+                        onclick="window.location.href=\''.url('dapur/ak1/existing').'?ktp='.$pencari->ktp.'\'">
                         Edit
                     </button>
                 ';
-            })
-            ->rawColumns(['options']) // Pastikan menambahkan ini untuk kolom options
-            ->make(true);
+                })
+                ->rawColumns(['options']) // Pastikan menambahkan ini untuk kolom options
+                ->make(true);
 
             // return response()->json($pencaris);
         }
 
-        return view('backend.data.pencari.index');
+        $integrasiOptions = UserIntegrasi::optionsForFilter();
+
+        return view('backend.data.pencari.index', compact('integrasiOptions'));
     }
 
     public function dataExtambang(Request $request)
@@ -187,81 +203,81 @@ class UserPencariController extends Controller
                 'kecamatan:id,name',
                 'pendidikan:id,name',
                 'jurusan:id,nama',
-                'agama:id,name'
+                'agama:id,name',
             ]);
 
-
-            //Filter for admin-kabkota role
+            // Filter for admin-kabkota role
             if (Auth::user()->roles[0]['name'] === 'admin-kabkota' || Auth::user()->roles[0]['name'] === 'admin-kabkota-officer') {
                 $pencaris->where('id_kota', $userAdmin->kabkota_id);
             }
 
-            //hanya pencari kerja disabilitas
+            // hanya pencari kerja disabilitas
             $pencaris->where('ex_tambang', '=', 1);
 
             // Tambahkan filter pencarian
-            if (!empty($request->search['value'])) {
+            if (! empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
                 $pencaris->where(function ($query) use ($searchValue) {
                     // Filter berdasarkan user
                     $query->whereHas('user', function ($query) use ($searchValue) {
                         $query->where('name', 'like', "%$searchValue%")
-                              ->orWhere('email', 'like', "%$searchValue%")
-                              ->orWhere('whatsapp', 'like', "%$searchValue%");
+                            ->orWhere('email', 'like', "%$searchValue%")
+                            ->orWhere('whatsapp', 'like', "%$searchValue%");
                     })
                     // Filter berdasarkan provinsi
-                    ->orWhereHas('provinsi', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    })
+                        ->orWhereHas('provinsi', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        })
 
                     // Filter berdasarkan provinsi
-                    ->orWhereHas('kabkota', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    })
+                        ->orWhereHas('kabkota', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        })
 
                      // Filter berdasarkan provinsi
-                     ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    });
+                        ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        });
                 });
             }
 
-
             return DataTables::of($pencaris)
-            ->addIndexColumn()
-            ->editColumn('disabilitas', function ($pencari) {
-                $disbb = '-';
-                if($pencari->disabilitas == 1){
-                    $disbb = 'Ya';
-                }else{
-                    $disbb = 'Tidak';
-                }
-                return $disbb;
-            })
-            ->editColumn('created_at', function ($pencari) {
-                return $pencari->created_at->format('d M Y H:i:s');
-            })
-            ->editColumn('is_diterima', function ($pencari) {
-                $status = '-';
-                if($pencari->is_diterima == 0){
-                    $status = 'Belum Bekerja';
-                }else if($pencari->is_diterima == 1){
-                    $status = 'Sudah Bekerja (Sistem)';
-                }else if($pencari->is_diterima == 2){
-                    $status = 'Sudah Bekerja (Mandiri)';
-                }
-                return $status;
-            })
-            ->addColumn('options', function ($pencari) {
-                return '
+                ->addIndexColumn()
+                ->editColumn('disabilitas', function ($pencari) {
+                    $disbb = '-';
+                    if ($pencari->disabilitas == 1) {
+                        $disbb = 'Ya';
+                    } else {
+                        $disbb = 'Tidak';
+                    }
+
+                    return $disbb;
+                })
+                ->editColumn('created_at', function ($pencari) {
+                    return $pencari->created_at->format('d M Y H:i:s');
+                })
+                ->editColumn('is_diterima', function ($pencari) {
+                    $status = '-';
+                    if ($pencari->is_diterima == 0) {
+                        $status = 'Belum Bekerja';
+                    } elseif ($pencari->is_diterima == 1) {
+                        $status = 'Sudah Bekerja (Sistem)';
+                    } elseif ($pencari->is_diterima == 2) {
+                        $status = 'Sudah Bekerja (Mandiri)';
+                    }
+
+                    return $status;
+                })
+                ->addColumn('options', function ($pencari) {
+                    return '
                     <button class="btn btn-primary btn-sm"
-                        onclick="window.location.href=\'' . url('dapur/ak1/existing') . '?ktp=' . $pencari->ktp . '\'">
+                        onclick="window.location.href=\''.url('dapur/ak1/existing').'?ktp='.$pencari->ktp.'\'">
                         Edit
                     </button>
                 ';
-            })
-            ->rawColumns(['options']) // Pastikan menambahkan ini untuk kolom options
-            ->make(true);
+                })
+                ->rawColumns(['options']) // Pastikan menambahkan ini untuk kolom options
+                ->make(true);
 
             // return response()->json($pencaris);
         }
@@ -284,81 +300,81 @@ class UserPencariController extends Controller
                 'kecamatan:id,name',
                 'pendidikan:id,name',
                 'jurusan:id,nama',
-                'agama:id,name'
+                'agama:id,name',
             ]);
 
-
-            //Filter for admin-kabkota role
+            // Filter for admin-kabkota role
             if (Auth::user()->roles[0]['name'] === 'admin-kabkota' || Auth::user()->roles[0]['name'] === 'admin-kabkota-officer') {
                 $pencaris->where('id_kota', $userAdmin->kabkota_id);
             }
 
-            //hanya pencari kerja disabilitas
+            // hanya pencari kerja disabilitas
             $pencaris->where('disabilitas', '=', 1);
 
             // Tambahkan filter pencarian
-            if (!empty($request->search['value'])) {
+            if (! empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
                 $pencaris->where(function ($query) use ($searchValue) {
                     // Filter berdasarkan user
                     $query->whereHas('user', function ($query) use ($searchValue) {
                         $query->where('name', 'like', "%$searchValue%")
-                              ->orWhere('email', 'like', "%$searchValue%")
-                              ->orWhere('whatsapp', 'like', "%$searchValue%");
+                            ->orWhere('email', 'like', "%$searchValue%")
+                            ->orWhere('whatsapp', 'like', "%$searchValue%");
                     })
                     // Filter berdasarkan provinsi
-                    ->orWhereHas('provinsi', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    })
+                        ->orWhereHas('provinsi', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        })
 
                     // Filter berdasarkan provinsi
-                    ->orWhereHas('kabkota', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    })
+                        ->orWhereHas('kabkota', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        })
 
                      // Filter berdasarkan provinsi
-                     ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%");
-                    });
+                        ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%");
+                        });
                 });
             }
 
-
             return DataTables::of($pencaris)
-            ->addIndexColumn()
-            ->editColumn('disabilitas', function ($pencari) {
-                $disbb = '-';
-                if($pencari->disabilitas == 1){
-                    $disbb = 'Ya';
-                }else{
-                    $disbb = 'Tidak';
-                }
-                return $disbb;
-            })
-            ->editColumn('created_at', function ($pencari) {
-                return $pencari->created_at->format('d M Y H:i:s');
-            })
-            ->editColumn('is_diterima', function ($pencari) {
-                $status = '-';
-                if($pencari->is_diterima == 0){
-                    $status = 'Belum Bekerja';
-                }else if($pencari->is_diterima == 1){
-                    $status = 'Sudah Bekerja (Sistem)';
-                }else if($pencari->is_diterima == 2){
-                    $status = 'Sudah Bekerja (Mandiri)';
-                }
-                return $status;
-            })
-            ->addColumn('options', function ($pencari) {
-                return '
+                ->addIndexColumn()
+                ->editColumn('disabilitas', function ($pencari) {
+                    $disbb = '-';
+                    if ($pencari->disabilitas == 1) {
+                        $disbb = 'Ya';
+                    } else {
+                        $disbb = 'Tidak';
+                    }
+
+                    return $disbb;
+                })
+                ->editColumn('created_at', function ($pencari) {
+                    return $pencari->created_at->format('d M Y H:i:s');
+                })
+                ->editColumn('is_diterima', function ($pencari) {
+                    $status = '-';
+                    if ($pencari->is_diterima == 0) {
+                        $status = 'Belum Bekerja';
+                    } elseif ($pencari->is_diterima == 1) {
+                        $status = 'Sudah Bekerja (Sistem)';
+                    } elseif ($pencari->is_diterima == 2) {
+                        $status = 'Sudah Bekerja (Mandiri)';
+                    }
+
+                    return $status;
+                })
+                ->addColumn('options', function ($pencari) {
+                    return '
                     <button class="btn btn-primary btn-sm"
-                        onclick="window.location.href=\'' . url('dapur/ak1/existing') . '?ktp=' . $pencari->ktp . '\'">
+                        onclick="window.location.href=\''.url('dapur/ak1/existing').'?ktp='.$pencari->ktp.'\'">
                         Edit
                     </button>
                 ';
-            })
-            ->rawColumns(['options']) // Pastikan menambahkan ini untuk kolom options
-            ->make(true);
+                })
+                ->rawColumns(['options']) // Pastikan menambahkan ini untuk kolom options
+                ->make(true);
 
             // return response()->json($pencaris);
         }
@@ -366,7 +382,8 @@ class UserPencariController extends Controller
         return view('backend.data.pencari.indexdisabilitas');
     }
 
-    public function data_unfinish(Request $request){
+    public function data_unfinish(Request $request)
+    {
         if ($request->ajax()) {
             // Ambil user admin jika diperlukan
             $userId = Auth::id();
@@ -379,9 +396,9 @@ class UserPencariController extends Controller
                 'users.created_at',
                 'users_pencari.ktp' // Tambahkan kolom ktp untuk digunakan di options
             )
-            ->join('users_pencari', 'users.id', '=', 'users_pencari.user_id')
-            ->whereColumn('users.id', 'users_pencari.ktp') // Perbaikan: whereColumn bukan where
-            ->whereNull('users.deleted_at'); // Tambahkan kondisi soft delete jika ada
+                ->join('users_pencari', 'users.id', '=', 'users_pencari.user_id')
+                ->whereColumn('users.id', 'users_pencari.ktp') // Perbaikan: whereColumn bukan where
+                ->whereNull('users.deleted_at'); // Tambahkan kondisi soft delete jika ada
 
             // // Filter untuk admin-kabkota role
             // $userRole = Auth::user()->roles->first()->name ?? null;
@@ -391,12 +408,12 @@ class UserPencariController extends Controller
             // }
 
             // Filter pencarian server-side untuk DataTables
-            if (!empty($request->search['value'])) {
+            if (! empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
-                $pencaris->where(function($query) use ($searchValue) {
+                $pencaris->where(function ($query) use ($searchValue) {
                     $query->where('users.email', 'like', "%{$searchValue}%")
-                          ->orWhere('users.whatsapp', 'like', "%{$searchValue}%")
-                          ->orWhere('users_pencari.ktp', 'like', "%{$searchValue}%");
+                        ->orWhere('users.whatsapp', 'like', "%{$searchValue}%")
+                        ->orWhere('users_pencari.ktp', 'like', "%{$searchValue}%");
                 });
             }
 
@@ -422,7 +439,7 @@ class UserPencariController extends Controller
                     //     </button>
                     // ';
 
-                    return '<input type="checkbox" class="pelamar-checkbox" value="' . $pencari->id . '">';
+                    return '<input type="checkbox" class="pelamar-checkbox" value="'.$pencari->id.'">';
                 })
                 ->rawColumns(['options'])
                 ->make(true);
@@ -433,21 +450,22 @@ class UserPencariController extends Controller
         return view('backend.data.pencari.unfinish');
     }
 
-    public function bulk_deletepencariunfinish(Request $request){
+    public function bulk_deletepencariunfinish(Request $request)
+    {
         $ids = $request->input('ids');
 
-        if (!$ids) {
+        if (! $ids) {
             return response()->json(['message' => 'Data tidak valid'], 400);
         }
 
         // Cari admin berdasarkan ID
         UserPencari::whereIn('user_id', $ids)->update([
-            'deleted_at' => date('Y-m-h H:i:s')
+            'deleted_at' => date('Y-m-h H:i:s'),
         ]);
 
         $user = User::whereIn('id', $ids)->update([
             'is_deleted' => 1,
-            'deleted_at' => date('Y-m-h H:i:s')
+            'deleted_at' => date('Y-m-h H:i:s'),
         ]);
 
         return response()->json(['message' => 'Berhasil hapus data']);
@@ -473,38 +491,37 @@ class UserPencariController extends Controller
                 'kecamatan:id,name',
                 'pendidikan:id,name',
                 'jurusan:id,nama',
-                'agama:id,name'
+                'agama:id,name',
             ])
-            ->where(function ($query) use ($search) {  // Use $search here
-                // Filter berdasarkan user
-                $query->whereHas('user', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%")
-                          ->orWhere('email', 'like', "%$search%")
-                          ->orWhere('whatsapp', 'like', "%$search%");
-                })
-                // Filter berdasarkan provinsi
-                ->orWhereHas('provinsi', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%");
-                })
-                // Filter berdasarkan kabkota
-                ->orWhereHas('kabkota', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%");
-                })
-                // Filter berdasarkan kecamatan
-                ->orWhereHas('kecamatan', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%");
+                ->where(function ($query) use ($search) {  // Use $search here
+                    // Filter berdasarkan user
+                    $query->whereHas('user', function ($query) use ($search) {
+                        $query->where('name', 'like', "%$search%")
+                            ->orWhere('email', 'like', "%$search%")
+                            ->orWhere('whatsapp', 'like', "%$search%");
+                    })
+                    // Filter berdasarkan provinsi
+                        ->orWhereHas('provinsi', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%");
+                        })
+                    // Filter berdasarkan kabkota
+                        ->orWhereHas('kabkota', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%");
+                        })
+                    // Filter berdasarkan kecamatan
+                        ->orWhereHas('kecamatan', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%");
+                        });
                 });
-            });
 
-             // Filter for admin-kabkota or admin-kabkota-officer roles
-             if (in_array(Auth::user()->roles[0]['name'], ['admin-kabkota', 'admin-kabkota-officer'])) {
+            // Filter for admin-kabkota or admin-kabkota-officer roles
+            if (in_array(Auth::user()->roles[0]['name'], ['admin-kabkota', 'admin-kabkota-officer'])) {
                 $pencaris->where('id_kota', $userAdmin->kabkota_id);
             }
 
-            $pencaris->where('disabilitas','!=', 1);
+            $pencaris->where('disabilitas', '!=', 1);
 
             $pencaris = $pencaris->get(); // Eksekusi query
-
 
             // Prepare data to export
             $csvData = [];
@@ -512,8 +529,8 @@ class UserPencariController extends Controller
                 $csvData[] = [
                     $pencari->user->name ?? '',
                     $pencari->user->email ?? '',
-                    '"' . ($pencari->user->whatsapp ?? '') . '"',  // Add quotes around the whatsapp
-                    '"' . ($pencari->ktp ?? '') . '"',  // Add quotes around the ktp
+                    '"'.($pencari->user->whatsapp ?? '').'"',  // Add quotes around the whatsapp
+                    '"'.($pencari->ktp ?? '').'"',  // Add quotes around the ktp
                     $pencari->tempat_lahir ?? '',
                     $pencari->tanggal_lahir ?? '',
                     $pencari->gender ?? '',
@@ -539,7 +556,7 @@ class UserPencariController extends Controller
             // Prepare headers for the CSV response with a dynamic filename
             $headers = [
                 'Content-Type' => 'text/csv',
-                'Content-Disposition' => 'attachment; filename="data_pencari_' . $dateTime . '.csv"',
+                'Content-Disposition' => 'attachment; filename="data_pencari_'.$dateTime.'.csv"',
             ];
 
             // CSV callback to write the data to the output
@@ -551,7 +568,7 @@ class UserPencariController extends Controller
                     'Nama', 'Email', 'Whatsapp', 'NIK', 'Tempat Lahir', 'Tanggal Lahir',
                     'Gender', 'Status Perkawinan', 'Agama', 'Provinsi', 'Kabkota', 'Kecamatan',
                     'Alamat', 'Kodepos', 'Pendidikan Terakhir', 'Jurusan', 'Tahun Lulus',
-                    'Medsos', 'Status Kerja', 'Tanggal Daftar'
+                    'Medsos', 'Status Kerja', 'Tanggal Daftar',
                 ]);
 
                 // Add data rows
@@ -566,7 +583,8 @@ class UserPencariController extends Controller
             // Return the response with the stream
             return response()->stream($callback, 200, $headers);
         } catch (\Exception $e) {
-            Log::error("Export CSV failed: " . $e->getMessage());
+            Log::error('Export CSV failed: '.$e->getMessage());
+
             return response()->json(['error' => 'An error occurred while generating the CSV file.'], 500);
         }
     }
@@ -591,31 +609,31 @@ class UserPencariController extends Controller
                 'kecamatan:id,name',
                 'pendidikan:id,name',
                 'jurusan:id,nama',
-                'agama:id,name'
+                'agama:id,name',
             ])
-            ->where(function ($query) use ($search) {  // Use $search here
-                // Filter berdasarkan user
-                $query->whereHas('user', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%")
-                          ->orWhere('email', 'like', "%$search%")
-                          ->orWhere('whatsapp', 'like', "%$search%");
-                })
-                // Filter berdasarkan provinsi
-                ->orWhereHas('provinsi', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%");
-                })
-                // Filter berdasarkan kabkota
-                ->orWhereHas('kabkota', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%");
-                })
-                // Filter berdasarkan kecamatan
-                ->orWhereHas('kecamatan', function ($query) use ($search) {
-                    $query->where('name', 'like', "%$search%");
+                ->where(function ($query) use ($search) {  // Use $search here
+                    // Filter berdasarkan user
+                    $query->whereHas('user', function ($query) use ($search) {
+                        $query->where('name', 'like', "%$search%")
+                            ->orWhere('email', 'like', "%$search%")
+                            ->orWhere('whatsapp', 'like', "%$search%");
+                    })
+                    // Filter berdasarkan provinsi
+                        ->orWhereHas('provinsi', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%");
+                        })
+                    // Filter berdasarkan kabkota
+                        ->orWhereHas('kabkota', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%");
+                        })
+                    // Filter berdasarkan kecamatan
+                        ->orWhereHas('kecamatan', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%");
+                        });
                 });
-            });
 
-             // Filter for admin-kabkota or admin-kabkota-officer roles
-             if (in_array(Auth::user()->roles[0]['name'], ['admin-kabkota', 'admin-kabkota-officer'])) {
+            // Filter for admin-kabkota or admin-kabkota-officer roles
+            if (in_array(Auth::user()->roles[0]['name'], ['admin-kabkota', 'admin-kabkota-officer'])) {
                 $pencaris->where('id_kota', $userAdmin->kabkota_id);
             }
 
@@ -623,15 +641,14 @@ class UserPencariController extends Controller
 
             $pencaris = $pencaris->get(); // Eksekusi query
 
-
             // Prepare data to export
             $csvData = [];
             foreach ($pencaris as $pencari) {
                 $csvData[] = [
                     $pencari->user->name ?? '',
                     $pencari->user->email ?? '',
-                    '"' . ($pencari->user->whatsapp ?? '') . '"',  // Add quotes around the whatsapp
-                    '"' . ($pencari->ktp ?? '') . '"',  // Add quotes around the ktp
+                    '"'.($pencari->user->whatsapp ?? '').'"',  // Add quotes around the whatsapp
+                    '"'.($pencari->ktp ?? '').'"',  // Add quotes around the ktp
                     $pencari->tempat_lahir ?? '',
                     $pencari->tanggal_lahir ?? '',
                     $pencari->gender ?? '',
@@ -657,7 +674,7 @@ class UserPencariController extends Controller
             // Prepare headers for the CSV response with a dynamic filename
             $headers = [
                 'Content-Type' => 'text/csv',
-                'Content-Disposition' => 'attachment; filename="data_pencari_disabilitas' . $dateTime . '.csv"',
+                'Content-Disposition' => 'attachment; filename="data_pencari_disabilitas'.$dateTime.'.csv"',
             ];
 
             // CSV callback to write the data to the output
@@ -669,7 +686,7 @@ class UserPencariController extends Controller
                     'Nama', 'Email', 'Whatsapp', 'NIK', 'Tempat Lahir', 'Tanggal Lahir',
                     'Gender', 'Status Perkawinan', 'Agama', 'Provinsi', 'Kabkota', 'Kecamatan',
                     'Alamat', 'Kodepos', 'Pendidikan Terakhir', 'Jurusan', 'Tahun Lulus',
-                    'Medsos', 'Status Kerja', 'Tanggal Daftar'
+                    'Medsos', 'Status Kerja', 'Tanggal Daftar',
                 ]);
 
                 // Add data rows
@@ -684,7 +701,8 @@ class UserPencariController extends Controller
             // Return the response with the stream
             return response()->stream($callback, 200, $headers);
         } catch (\Exception $e) {
-            Log::error("Export CSV failed: " . $e->getMessage());
+            Log::error('Export CSV failed: '.$e->getMessage());
+
             return response()->json(['error' => 'An error occurred while generating the CSV file.'], 500);
         }
     }
@@ -707,7 +725,7 @@ class UserPencariController extends Controller
 
             return response()->json(['success' => true, 'message' => 'Hapus data berhasil']);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()]);
         }
     }
 
@@ -724,12 +742,7 @@ class UserPencariController extends Controller
 
             return response()->json(['success' => true, 'message' => 'Reset data berhasil']);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()]);
         }
     }
-
-
-
-
 }
-?>

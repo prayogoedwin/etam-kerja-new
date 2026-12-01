@@ -67,4 +67,9 @@ class UserPenyedia extends Model
     {
         return $this->belongsTo(Sektor::class, 'id_sektor', 'id');
     }
+
+    public function integrasi()
+    {
+        return $this->belongsTo(UserIntegrasi::class, 'id_integration', 'id');
+    }
 }

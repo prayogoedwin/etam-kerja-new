@@ -44,6 +44,7 @@ class Lowongan extends Model
         'nip_petugas',
         'kompetensi',
         'posted_by',
+        'id_integration',
     ];
 
     protected $dates = ['deleted_at'];
@@ -52,15 +53,22 @@ class Lowongan extends Model
         'lingkup_lowongan' => 'integer',
     ];
 
-    public const LINGKUP_KABKOTA   = 0;
-    public const LINGKUP_PROVINSI  = 1;
-    public const LINGKUP_NASIONAL  = 2;
-    //Lowongan::where('lingkup_lowongan', Lowongan::LINGKUP_PROVINSI)->get();
+    public const LINGKUP_KABKOTA = 0;
+
+    public const LINGKUP_PROVINSI = 1;
+
+    public const LINGKUP_NASIONAL = 2;
+    // Lowongan::where('lingkup_lowongan', Lowongan::LINGKUP_PROVINSI)->get();
 
     // Relasi ke model User
     public function userPenyedia()
     {
         return $this->belongsTo(UserPenyedia::class, 'posted_by', 'user_id');
+    }
+
+    public function integrasi()
+    {
+        return $this->belongsTo(UserIntegrasi::class, 'id_integration', 'id');
     }
 
     // Lowongan.php
@@ -79,7 +87,7 @@ class Lowongan extends Model
         return $this->belongsTo(Kabkota::class, 'kabkota_id', 'id');
     }
 
-     public function jobfair()
+    public function jobfair()
     {
         return $this->belongsTo(EtamJobFair::class, 'jobfair_id', 'id');
     }
@@ -87,7 +95,7 @@ class Lowongan extends Model
     public function scopeLowonganUmum($query)
     {
         return $query->where('tipe_lowongan', 0)
-                    ->whereNull('jobfair_id');
+            ->whereNull('jobfair_id');
     }
 
     public function jabatan()
@@ -95,7 +103,7 @@ class Lowongan extends Model
         return $this->belongsTo(Jabatan::class, 'jabatan_id', 'id');
     }
 
-     public function progress()
+    public function progress()
     {
         return $this->belongsTo(Progress::class, 'status_id', 'kode');
     }
@@ -110,7 +118,6 @@ class Lowongan extends Model
         return $this->belongsTo(Jurusan::class, 'jurusan_id', 'id');
     }
 
-
     public function scopeLowonganJobFair($query, $jobfairId = null)
     {
         $query = $query->where('tipe_lowongan', 1);
@@ -121,5 +128,4 @@ class Lowongan extends Model
 
         return $query;
     }
-
 }

@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Spatie\Permission\Models\Role;
 
 class UserPencari extends Model
 {
@@ -47,7 +46,7 @@ class UserPencari extends Model
         'deleted_at',
         'is_diterima',
         'medsos',
-        'ex_tambang'
+        'ex_tambang',
     ];
 
     protected $dates = ['deleted_at'];
@@ -86,5 +85,10 @@ class UserPencari extends Model
     public function agama()
     {
         return $this->belongsTo(Agama::class, 'id_agama', 'id');
+    }
+
+    public function integrasi()
+    {
+        return $this->belongsTo(UserIntegrasi::class, 'id_integration', 'id');
     }
 }

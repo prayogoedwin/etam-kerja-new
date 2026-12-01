@@ -35,11 +35,12 @@ class LowonganAdmin extends Model
         'is_lowongan_ln',
         'is_lowongan_disabilitas',
         'tipe_lowongan',
-        'jobfair_id', 
+        'jobfair_id',
         'nama_petugas',
         'nip_petugas',
         'kompetensi',
         'posted_by',
+        'id_integration',
     ];
 
     protected $dates = ['deleted_at'];
@@ -60,4 +61,8 @@ class LowonganAdmin extends Model
         return $this->hasOne(UserPenyedia::class, 'user_id', 'posted_by');
     }
 
+    public function integrasi()
+    {
+        return $this->belongsTo(UserIntegrasi::class, 'id_integration', 'id');
+    }
 }

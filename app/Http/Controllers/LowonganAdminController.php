@@ -2,17 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\LowonganAdmin;
-use App\Models\UserAdmin;
 use App\Models\Progress;
-use Yajra\DataTables\Facades\DataTables;  // Mengimpor DataTables
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Auth;
+use App\Models\UserAdmin;
+use App\Models\UserIntegrasi;
 use Carbon\Carbon;
-
+use Illuminate\Http\Request;  // Mengimpor DataTables
+use Illuminate\Support\Facades\Auth;
+use Yajra\DataTables\Facades\DataTables;
 
 class LowonganAdminController extends Controller
 {
@@ -31,38 +28,66 @@ class LowonganAdminController extends Controller
 
             $lokers = LowonganAdmin::with([
                 'user:id,name,email,whatsapp',
-                'user.penyedia:id,name,id_kota',
+                'user.penyedia:id,name,id_kota,id_integration',
                 'progress', // Hanya panggil relasi tanpa filter di sini
-                'penyedia:id,user_id,name,id_kota' // Tambahkan relasi penyedia
+                'penyedia:id,user_id,name,id_kota,id_integration', // Tambahkan relasi penyedia
+                'integrasi:id,username,keterangan',
             ])
             // ->where('tipe_lowongan', 0) // lowongan umum, bukan bkk, bukan job fair
-            ->whereIn('tipe_lowongan', [0, 3]) // lowongan umu, lowongan magang mandiri
-            ->whereHas('progress', function ($query) {
-                // Memastikan 'progress' dengan 'modul' = 'lowongan' dan 'status_id' yang valid
-                $query->where('modul', 'lowongan')
-                      ->whereIn('kode', function($query) {
-                          // Menambahkan check untuk nilai status_id yang valid
-                          $query->select('status_id')->from('etam_lowongan');
-                      });
-            })
-            ->orderBy('status_id',)
-            ->orderBy('id', 'desc');
+                ->whereIn('tipe_lowongan', [0, 3]) // lowongan umu, lowongan magang mandiri
+                ->whereHas('progress', function ($query) {
+                    // Memastikan 'progress' dengan 'modul' = 'lowongan' dan 'status_id' yang valid
+                    $query->where('modul', 'lowongan')
+                        ->whereIn('kode', function ($query) {
+                            // Menambahkan check untuk nilai status_id yang valid
+                            $query->select('status_id')->from('etam_lowongan');
+                        });
+                })
+                ->orderBy('status_id')
+                ->orderBy('id', 'desc');
 
             // Filter untuk admin-kabkota dan admin-kabkota-officer
             $roles = Auth::user()->roles;
-            if (!empty($roles) && in_array($roles[0]['name'], ['admin-kabkota', 'admin-kabkota-officer'])) {
+            if (! empty($roles) && in_array($roles[0]['name'], ['admin-kabkota', 'admin-kabkota-officer'])) {
                 $lokers->whereHas('user.penyedia', function ($query) use ($userAdmin) {
                     $query->where('id_kota', $userAdmin->kabkota_id);
                 });
             }
 
+            if ($request->filled('id_integration')) {
+                if ($request->id_integration === 'none') {
+                    $lokers->where(function ($q) {
+                        $q->whereNull('id_integration')
+                            ->whereDoesntHave('penyedia', function ($pq) {
+                                $pq->whereNotNull('id_integration');
+                            });
+                    });
+                } else {
+                    $idIntegration = $request->id_integration;
+                    $lokers->where(function ($q) use ($idIntegration) {
+                        $q->where('id_integration', $idIntegration)
+                            ->orWhereHas('penyedia', function ($pq) use ($idIntegration) {
+                                $pq->where('id_integration', $idIntegration);
+                            });
+                    });
+                }
+            }
+
             return DataTables::of($lokers)
                 ->addIndexColumn()
+                ->addColumn('integrasi_label', function ($loker) {
+                    $id = $loker->id_integration ?: ($loker->penyedia->id_integration ?? null);
+
+                    return UserIntegrasi::labelFor(
+                        $id ? (int) $id : null,
+                        $loker->integrasi
+                    );
+                })
                 ->addColumn('options', function ($loker) {
 
                     return '
-                        <a href="' . route('lowongan.pelamar', encode_url($loker->id)) . '" class="btn btn-info btn-sm">Lihat Pelamar</a>
-                        <button class="btn btn-warning btn-sm" onclick="showEditModal(' . $loker->id . ')">Lihat</button>
+                        <a href="'.route('lowongan.pelamar', encode_url($loker->id)).'" class="btn btn-info btn-sm">Lihat Pelamar</a>
+                        <button class="btn btn-warning btn-sm" onclick="showEditModal('.$loker->id.')">Lihat</button>
                     ';
                 })
                 ->rawColumns(['options'])  // Pastikan menambahkan ini untuk kolom options
@@ -74,19 +99,20 @@ class LowonganAdminController extends Controller
         $data['kabkotas'] = getKabkota();
         $data['pendidikans'] = getPendidikan();
         $data['maritals'] = getMarital();
+        $data['integrasiOptions'] = UserIntegrasi::optionsForFilter();
         $data['lingkup_low'] = [
             [
-                "kode" => 0,
-                "name" => "Kabupaten/Kota"
+                'kode' => 0,
+                'name' => 'Kabupaten/Kota',
             ],
             [
-                "kode" => 1,
-                "name" => "Provinsi"
+                'kode' => 1,
+                'name' => 'Provinsi',
             ],
             [
-                "kode" => 2,
-                "name" => "Nasional"
-            ]
+                'kode' => 2,
+                'name' => 'Nasional',
+            ],
         ];
 
         return view('backend.lowonganadmin.index', $data);
@@ -99,20 +125,20 @@ class LowonganAdminController extends Controller
             $userAdmin = UserAdmin::where('user_id', $userId)->first();
 
             $lokers = LowonganAdmin::select(
-                    'etam_lowongan.id',
-                    'etam_lowongan.judul_lowongan',
-                    'etam_lowongan.tanggal_start',
-                    'etam_lowongan.tanggal_end',
-                    'etam_lowongan.deskripsi',
-                    'etam_lowongan.created_at',
-                    'users.name as nama_penyedia',
-                    'users.email as email_penyedia',
-                    'users.whatsapp as whatsapp_penyedia',
-                    'users_penyedia.name as nama_perusahaan',
-                    'users_penyedia.id_kota',
-                    'etam_progres.name as progress_name',
-                    'etam_progres.kode as kode_progress'
-                )
+                'etam_lowongan.id',
+                'etam_lowongan.judul_lowongan',
+                'etam_lowongan.tanggal_start',
+                'etam_lowongan.tanggal_end',
+                'etam_lowongan.deskripsi',
+                'etam_lowongan.created_at',
+                'users.name as nama_penyedia',
+                'users.email as email_penyedia',
+                'users.whatsapp as whatsapp_penyedia',
+                'users_penyedia.name as nama_perusahaan',
+                'users_penyedia.id_kota',
+                'etam_progres.name as progress_name',
+                'etam_progres.kode as kode_progress'
+            )
                 ->join('users', 'etam_lowongan.posted_by', '=', 'users.id')
                 ->join('users_penyedia', 'users.id', '=', 'users_penyedia.user_id')
                 ->join('etam_progres', 'etam_lowongan.status_id', '=', 'etam_progres.kode')
@@ -134,12 +160,12 @@ class LowonganAdminController extends Controller
                 ->addIndexColumn()
                 ->addColumn('options', function ($loker) {
                     return '
-                        <a href="' . route('lowongan.pelamar', encode_url($loker->id)) . '"
+                        <a href="'.route('lowongan.pelamar', encode_url($loker->id)).'"
                         class="btn btn-info btn-sm">
                         Lihat Pelamar
                         </a>
                         <button class="btn btn-warning btn-sm"
-                                onclick="showEditModal(' . $loker->id . ')">
+                                onclick="showEditModal('.$loker->id.')">
                                 Lihat
                         </button>
                     ';
@@ -147,7 +173,8 @@ class LowonganAdminController extends Controller
                 ->addColumn('tanggal_periode', function ($loker) {
                     $start = Carbon::parse($loker->tanggal_start)->format('d M Y');
                     $end = Carbon::parse($loker->tanggal_end)->format('d M Y');
-                    return $start . ' - ' . $end;
+
+                    return $start.' - '.$end;
                 })
                 ->editColumn('created_at', function ($loker) {
                     return Carbon::parse($loker->created_at)->format('Y M d H:i:s');
@@ -161,7 +188,7 @@ class LowonganAdminController extends Controller
             'sektors' => getSektor(),
             'kabkotas' => getKabkota(),
             'pendidikans' => getPendidikan(),
-            'maritals' => getMarital()
+            'maritals' => getMarital(),
         ];
 
         return view('backend.lowonganadminbkk.index', $data);
@@ -193,7 +220,7 @@ class LowonganAdminController extends Controller
 
             return response()->json(['success' => true, 'data' => $data]);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()]);
         }
     }
 
@@ -227,12 +254,12 @@ class LowonganAdminController extends Controller
                 'status_id' => $request->status_id,
                 'acc_by' => $userId,
                 'acc_by_role' => $acc_by_role,
-                'acc_at' => date('Y-m-d H:i:s')
+                'acc_at' => date('Y-m-d H:i:s'),
             ]);
 
             return response()->json(['success' => true, 'message' => 'update data berhasil']);
         } catch (\Exception $e) {
-            return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()]);
+            return response()->json(['success' => false, 'message' => 'Error: '.$e->getMessage()]);
         }
     }
 

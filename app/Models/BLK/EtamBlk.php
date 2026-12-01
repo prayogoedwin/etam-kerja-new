@@ -4,6 +4,7 @@ namespace App\Models\BLK;
 
 use App\Models\Kabkota;
 use App\Models\User;
+use App\Models\UserBkk;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -32,6 +33,11 @@ class EtamBlk extends Model
     public function kabkota(): BelongsTo
     {
         return $this->belongsTo(Kabkota::class, 'kabkota_id', 'id');
+    }
+
+    public function bkk(): BelongsTo
+    {
+        return $this->belongsTo(UserBkk::class, 'bkk_id', 'id');
     }
 
     public function usersBlk(): HasMany

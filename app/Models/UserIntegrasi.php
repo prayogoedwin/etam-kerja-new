@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class UserIntegrasi extends Model
@@ -100,5 +101,38 @@ class UserIntegrasi extends Model
         }
 
         return $this->refresh_token_expires_at && $this->refresh_token_expires_at->isFuture();
+    }
+
+    /**
+     * @return Collection<int, self>
+     */
+    public static function optionsForFilter()
+    {
+        return self::query()
+            ->orderBy('username')
+            ->get(['id', 'username', 'keterangan']);
+    }
+
+    public static function labelFor(?int $id, ?self $model = null): string
+    {
+        if (! $id) {
+            return '-';
+        }
+
+        $row = $model;
+        if (! $row || (int) $row->id !== (int) $id) {
+            $row = self::query()->select('id', 'username', 'keterangan')->find($id);
+        }
+
+        if (! $row) {
+            return '#'.$id;
+        }
+
+        $label = $row->username;
+        if (filled($row->keterangan)) {
+            $label .= ' — '.$row->keterangan;
+        }
+
+        return $label.' (#'.$row->id.')';
     }
 }

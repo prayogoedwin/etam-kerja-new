@@ -528,9 +528,6 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
         Route::middleware(CheckUserRole::class.':super-admin,admin-provinsi,admin-blk,admin-balai')->group(function () {
             Route::get('/users', [UserBlkController::class, 'index'])->name('blk.users.index');
             Route::post('/users', [UserBlkController::class, 'store'])->name('blk.users.store');
-        });
-
-        Route::middleware(CheckUserRole::class.':super-admin,admin-provinsi,admin-blk')->group(function () {
             Route::get('/users/{id}', [UserBlkController::class, 'show'])->name('blk.users.show');
             Route::put('/users/{id}', [UserBlkController::class, 'update'])->name('blk.users.update');
             Route::delete('/users/{id}', [UserBlkController::class, 'destroy'])->name('blk.users.destroy');

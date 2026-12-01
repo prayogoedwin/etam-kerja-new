@@ -164,6 +164,7 @@ class LowonganController extends Controller
                 'lingkup_lowongan' => (int) $request->input('lingkup_lowongan', Lowongan::LINGKUP_KABKOTA),
                 'status_id' => (int) $request->input('status_id', 0),
                 'posted_by' => $penyedia->user_id,
+                'id_integration' => $idIntegration,
             ]);
 
             DB::commit();

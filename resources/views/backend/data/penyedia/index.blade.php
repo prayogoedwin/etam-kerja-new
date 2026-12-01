@@ -46,13 +46,21 @@
                 <div class="col-xl-12">
                     <div class="card">
                         <div class="card-body">
-                            <div class="row align-items-center m-l-0">
-                                <div class="col-sm-6">
-
+                            <div class="row align-items-end m-l-0 mb-3">
+                                <div class="col-md-4">
+                                    <label class="form-label mb-1" for="filter_id_integration">Filter User Integrasi</label>
+                                    <select id="filter_id_integration" class="form-control">
+                                        <option value="">Semua</option>
+                                        <option value="none">Tanpa Integrasi</option>
+                                        @foreach (($integrasiOptions ?? collect()) as $item)
+                                            <option value="{{ $item->id }}">
+                                                {{ $item->username }}{{ $item->keterangan ? ' — '.$item->keterangan : '' }} (#{{ $item->id }})
+                                            </option>
+                                        @endforeach
+                                    </select>
                                 </div>
-                                <div class="col-sm-6 text-end">
+                                <div class="col-md-8 text-end">
                                     <a href="javascript:void(0);" id="downloadCsv" class="btn btn-success">Unduh CSV</a>
-                                    {{-- <button class="btn btn-success btn-sm btn-round has-ripple" data-bs-toggle="modal" data-bs-target="#modal-report"><i class="feather icon-plus"></i> Add Data</button> --}}
                                 </div>
                             </div>
                             <div class="table-responsive">
@@ -60,6 +68,7 @@
                                     <thead>
                                         <tr>
                                             <th>No</th>
+                                            <th>Integrasi</th>
                                             <th>Nama</th>
                                             <th>Email</th>
                                             <th>Whatsapp</th>
@@ -103,10 +112,20 @@
             var table = $('#simpletable').DataTable({
                 processing: true,
                 serverSide: true,
-                ajax: '{{ route('datapenyedia.index') }}',
+                ajax: {
+                    url: '{{ route('datapenyedia.index') }}',
+                    data: function(d) {
+                        d.id_integration = $('#filter_id_integration').val();
+                    }
+                },
                 autoWidth: false, // Menonaktifkan auto-width
                 columns: [{
                         data: 'DT_RowIndex',
+                        orderable: false,
+                        searchable: false
+                    },
+                    {
+                        data: 'integrasi_label',
                         orderable: false,
                         searchable: false
                     },
@@ -158,13 +177,19 @@
                 ]
             });
 
+            $('#filter_id_integration').on('change', function() {
+                table.ajax.reload();
+            });
+
             // Tombol untuk mengunduh CSV
             $('#downloadCsv').on('click', function() {
                 // Pastikan table sudah terinisialisasi sebelum digunakan
                 var searchTerm = table.search(); // Ambil term pencarian dari DataTable
+                var integrasi = $('#filter_id_integration').val();
 
                 // Buat URL dengan parameter pencarian
-                var url = '{{ route('datapenyedia.exportCsv') }}?search=' + searchTerm;
+                var url = '{{ route('datapenyedia.exportCsv') }}?search=' + encodeURIComponent(searchTerm) +
+                    '&id_integration=' + encodeURIComponent(integrasi || '');
 
                 // Redirect ke URL ekspor CSV
                 window.location.href = url;
