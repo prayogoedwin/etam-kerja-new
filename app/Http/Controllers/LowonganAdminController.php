@@ -34,10 +34,10 @@ class LowonganAdminController extends Controller
                 'user.penyedia:id,user_id,name,id_kota,id_integration',
                 'progress',
                 'penyedia:id,user_id,name,id_kota,id_integration',
-                'penyedia.integrasi:id,username,keterangan',
+                'penyedia.integrasi:id,username,kode_integrasi,nama_instansi,keterangan',
             ];
             if ($hasLowonganIntegration) {
-                $with[] = 'integrasi:id,username,keterangan';
+                $with[] = 'integrasi:id,username,kode_integrasi,nama_instansi,keterangan';
             }
 
             $lokers = LowonganAdmin::with($with)

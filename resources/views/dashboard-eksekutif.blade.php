@@ -892,7 +892,8 @@
                         <ul class="top-list">
                             @forelse($top_integrasi as $index => $item)
                             @php
-                                $integrasiLabel = $item->keterangan ?: $item->username;
+                                $integrasiLabel = $item->nama_instansi
+                                    ?: ($item->kode_integrasi ?: ($item->keterangan ?: $item->username));
                             @endphp
                             <li class="integrasi-row">
                                 <div class="integrasi-row-top">

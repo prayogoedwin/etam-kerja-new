@@ -1164,6 +1164,40 @@ class BlkModuleTest extends TestCase
             ->assertSee('(kunci)');
     }
 
+    public function test_status_pendaftar_bisa_mengundurkan_diri(): void
+    {
+        $blk = EtamBlk::create([
+            'nama_lembaga' => 'BLK Undur Diri',
+            'tipe_lembaga' => 1,
+            'provinsi_id' => 64,
+            'kode_struktur' => '34',
+        ]);
+        $pelatihan = $this->makePelatihan($blk->id, EtamBlkPelatihan::UNTUK_PENCARI);
+        $admin = $this->makeUser('admin-balai', ['kode_struktur' => '34', 'lokasi_kerja' => '64']);
+        $peserta = $this->makePesertaTtd($pelatihan->id, EtamBlkPelatihanPeserta::TTD_MENUNGGU, [
+            'status_pendaftaran' => EtamBlkPelatihanPeserta::STATUS_DITERIMA,
+            'name' => 'Peserta Undur Diri',
+        ]);
+
+        $this->actingAs($admin)
+            ->put(route('blk.pelatihan.peserta.status', [$pelatihan->id, $peserta->id]), [
+                'status_pendaftaran' => EtamBlkPelatihanPeserta::STATUS_MENGUNDURKAN_DIRI,
+                'alasan_status' => 'Pindah kerja',
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $this->assertDatabaseHas('etam_blk_pelatihan_peserta', [
+            'id' => $peserta->id,
+            'status_pendaftaran' => EtamBlkPelatihanPeserta::STATUS_MENGUNDURKAN_DIRI,
+            'alasan_status' => 'Pindah kerja',
+        ]);
+        $this->assertSame(
+            'Mengundurkan Diri',
+            EtamBlkPelatihanPeserta::statusLabels()[EtamBlkPelatihanPeserta::STATUS_MENGUNDURKAN_DIRI]
+        );
+    }
+
     public function test_lulus_mengajukan_ttd_ke_kepala_uptd(): void
     {
         $blk = EtamBlk::create([

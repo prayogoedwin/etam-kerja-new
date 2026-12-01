@@ -43,9 +43,7 @@
                                             <option value="">Semua</option>
                                             <option value="none">Tanpa Integrasi</option>
                                             @foreach (($integrasiOptions ?? collect()) as $item)
-                                                <option value="{{ $item->id }}">
-                                                    {{ $item->username }}{{ $item->keterangan ? ' — '.$item->keterangan : '' }} (#{{ $item->id }})
-                                                </option>
+                                                <option value="{{ $item->id }}">{{ $item->optionLabel() }}</option>
                                             @endforeach
                                         </select>
                                     </div>

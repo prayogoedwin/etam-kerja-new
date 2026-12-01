@@ -58,7 +58,7 @@ class DashboardEksekutifController extends Controller
     {
         $users = UserIntegrasi::query()
             ->whereNull('deleted_at')
-            ->get(['id', 'username', 'keterangan']);
+            ->get(['id', 'username', 'kode_integrasi', 'nama_instansi', 'keterangan']);
 
         if ($users->isEmpty()) {
             return collect();
@@ -115,6 +115,8 @@ class DashboardEksekutifController extends Controller
                 return (object) [
                     'id' => (int) $user->id,
                     'username' => $user->username,
+                    'kode_integrasi' => $user->kode_integrasi,
+                    'nama_instansi' => $user->nama_instansi,
                     'keterangan' => $user->keterangan,
                     'pencari' => $pencari,
                     'perusahaan' => $perusahaan,

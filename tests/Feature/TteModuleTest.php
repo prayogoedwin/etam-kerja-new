@@ -602,6 +602,33 @@ class TteModuleTest extends TestCase
         ]);
     }
 
+    public function test_kelola_admin_bisa_simpan_jabatan_saat_create(): void
+    {
+        $admin = $this->makeUser('super-admin');
+        $role = Role::where('name', 'admin-provinsi')->first()
+            ?? Role::firstOrCreate(['name' => 'admin-provinsi', 'guard_name' => 'web']);
+
+        $email = 'admin-jabatan-'.uniqid().'@example.test';
+
+        $this->actingAs($admin)
+            ->postJson(route('admin.add'), [
+                'name' => 'Admin Dengan Jabatan',
+                'email' => $email,
+                'whatsapp' => '08'.fake()->unique()->numerify('##########'),
+                'role_id' => $role->id,
+                'jabatan' => 'Kepala Seksi Pelatihan',
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $user = User::where('email', $email)->first();
+        $this->assertNotNull($user);
+        $this->assertDatabaseHas('user_admins', [
+            'user_id' => $user->id,
+            'jabatan' => 'Kepala Seksi Pelatihan',
+        ]);
+    }
+
     public function test_tte_ditolak_jika_nik_penandatangan_kosong(): void
     {
         $peserta = $this->buatPesertaBlk('34', 'Tanpa NIK');

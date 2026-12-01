@@ -327,8 +327,14 @@
         });
 
         function showEditModal(id) {
-            $.get('{{ url('dapur/blk/users') }}/' + id, function(response) {
-                if (response.success) {
+            $.ajax({
+                url: '{{ url('dapur/blk/users') }}/' + id,
+                type: 'GET',
+                success: function(response) {
+                    if (!response.success) {
+                        alert(response.message || 'Data tidak ditemukan');
+                        return;
+                    }
                     var data = response.data;
                     $('#editId').val(data.id);
                     $('#edit_name').val(data.user ? data.user.name : (data.name || ''));
@@ -342,6 +348,13 @@
                         $('#edit_blk_id').val(data.blk_id);
                     @endif
                     $('#modal-edit').modal('show');
+                },
+                error: function(xhr) {
+                    if (xhr.status === 403) {
+                        alert('Anda tidak berhak mengubah user ini');
+                        return;
+                    }
+                    alert('Gagal memuat data user');
                 }
             });
         }
@@ -355,10 +368,17 @@
                         _token: $('meta[name="csrf-token"]').attr('content')
                     },
                     success: function(response) {
-                        alert(response.message);
+                        alert(response.message || (response.success ? 'Berhasil dihapus' : 'Gagal menghapus'));
                         if (response.success) {
                             $('#simpletable').DataTable().ajax.reload();
                         }
+                    },
+                    error: function(xhr) {
+                        if (xhr.status === 403) {
+                            alert('Anda tidak berhak menghapus user ini');
+                            return;
+                        }
+                        alert('Gagal menghapus data');
                     }
                 });
             }
@@ -374,6 +394,13 @@
                     },
                     success: function(response) {
                         alert(response.message);
+                    },
+                    error: function(xhr) {
+                        if (xhr.status === 403) {
+                            alert('Anda tidak berhak mereset password user ini');
+                            return;
+                        }
+                        alert('Gagal reset password');
                     }
                 });
             }

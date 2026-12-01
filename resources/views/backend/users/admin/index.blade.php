@@ -517,7 +517,7 @@
                     kode_struktur: $('#kode_struktur').val(),
                     kabkota_id: $('#kabkota_id').val(),
                     kecamatan_id: $('#kecamatan_id').val(),
-                    
+                    jabatan: $('#jabatan').val(),
                     _token: '{{ csrf_token() }}' // Add CSRF token for security
                 };
 

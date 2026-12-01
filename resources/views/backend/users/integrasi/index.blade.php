@@ -36,6 +36,8 @@
                                             <tr>
                                                 <th>No</th>
                                                 <th>Username</th>
+                                                <th>Kode</th>
+                                                <th>Nama Instansi</th>
                                                 <th>Client ID</th>
                                                 <th>X-API-Key</th>
                                                 <th>Status</th>
@@ -65,6 +67,16 @@
                             <div class="mb-3">
                                 <label class="form-label">Username (untuk dokumentasi)</label>
                                 <input type="text" class="form-control" name="username" required>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">Kode Integrasi</label>
+                                    <input type="text" class="form-control" name="kode_integrasi" placeholder="Contoh: BLKPPN" maxlength="50">
+                                </div>
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label">Nama Instansi</label>
+                                    <input type="text" class="form-control" name="nama_instansi" placeholder="Contoh: BLK Kota Balikpapan" maxlength="150">
+                                </div>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Password (untuk dokumentasi)</label>
@@ -115,6 +127,16 @@
                             <div class="mb-3">
                                 <label class="form-label">Username</label>
                                 <input type="text" class="form-control" name="username" id="edit_username" required>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4 mb-3">
+                                    <label class="form-label">Kode Integrasi</label>
+                                    <input type="text" class="form-control" name="kode_integrasi" id="edit_kode_integrasi" placeholder="Contoh: BLKPPN" maxlength="50">
+                                </div>
+                                <div class="col-md-8 mb-3">
+                                    <label class="form-label">Nama Instansi</label>
+                                    <input type="text" class="form-control" name="nama_instansi" id="edit_nama_instansi" placeholder="Contoh: BLK Kota Balikpapan" maxlength="150">
+                                </div>
                             </div>
                             <div class="mb-3">
                                 <label class="form-label">Password (kosongkan jika tidak diganti)</label>
@@ -170,6 +192,8 @@
             columns: [
                 { data: 'DT_RowIndex', orderable: false, searchable: false },
                 { data: 'username' },
+                { data: 'kode_integrasi' },
+                { data: 'nama_instansi' },
                 { data: 'client_id' },
                 { data: 'api_key' },
                 { data: 'status_label', orderable: false, searchable: false },
@@ -243,6 +267,8 @@
             const d = res.data;
             $('#edit_id').val(d.id);
             $('#edit_username').val(d.username);
+            $('#edit_kode_integrasi').val(d.kode_integrasi || '');
+            $('#edit_nama_instansi').val(d.nama_instansi || '');
             $('#edit_password').val('');
             $('#edit_client_id').val(d.client_id);
             $('#edit_api_key').val(d.api_key);

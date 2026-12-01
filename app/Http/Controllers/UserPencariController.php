@@ -86,7 +86,7 @@ class UserPencariController extends Controller
                 'pendidikan:id,name',
                 'jurusan:id,nama',
                 'agama:id,name',
-                'integrasi:id,username,keterangan',
+                'integrasi:id,username,kode_integrasi,nama_instansi,keterangan',
             ]);
 
             // Filter for admin-kabkota role
@@ -131,6 +131,8 @@ class UserPencariController extends Controller
                         })
                         ->orWhereHas('integrasi', function ($query) use ($searchValue) {
                             $query->where('username', 'like', "%$searchValue%")
+                                ->orWhere('kode_integrasi', 'like', "%$searchValue%")
+                                ->orWhere('nama_instansi', 'like', "%$searchValue%")
                                 ->orWhere('keterangan', 'like', "%$searchValue%");
                         });
                 });

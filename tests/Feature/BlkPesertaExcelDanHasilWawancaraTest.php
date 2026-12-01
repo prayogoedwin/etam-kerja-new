@@ -44,6 +44,7 @@ class BlkPesertaExcelDanHasilWawancaraTest extends TestCase
         $isiSemua = $semua->streamedContent();
         $this->assertStringContainsString($lulus->name, $isiSemua);
         $this->assertStringContainsString($menunggu->name, $isiSemua);
+        $this->assertStringContainsString('Hasil CBT', $isiSemua);
         $this->assertStringContainsString('Hasil Wawancara', $isiSemua);
 
         $filterLulus = $this->actingAs($admin)
@@ -225,6 +226,111 @@ class BlkPesertaExcelDanHasilWawancaraTest extends TestCase
         ]);
 
         return [$admin, $pelatihan, $lulus, $menunggu];
+    }
+
+    public function test_hasil_cbt_tampil_di_list_dan_excel(): void
+    {
+        $blk = EtamBlk::create([
+            'nama_lembaga' => 'BLK CBT Skor',
+            'tipe_lembaga' => 1,
+            'provinsi_id' => 64,
+            'kode_struktur' => '34',
+        ]);
+        $form = EtamBlkForm::create([
+            'blk_id' => $blk->id,
+            'jenis' => EtamBlkForm::JENIS_CBT,
+            'nama' => 'CBT Skor',
+            'acak_soal' => 0,
+        ]);
+        EtamBlkFormPertanyaan::create([
+            'form_id' => $form->id,
+            'urutan' => 1,
+            'jenis_pertanyaan' => 2,
+            'pertanyaan' => 'Ibukota?',
+            'pilihan' => json_encode(['Jakarta', 'Bandung']),
+            'kunci' => 'Jakarta',
+            'wajib' => 0,
+        ]);
+        EtamBlkFormPertanyaan::create([
+            'form_id' => $form->id,
+            'urutan' => 2,
+            'jenis_pertanyaan' => 2,
+            'pertanyaan' => 'Warna?',
+            'pilihan' => json_encode(['Merah', 'Biru']),
+            'kunci' => 'Biru',
+            'wajib' => 0,
+        ]);
+        $pelatihan = EtamBlkPelatihan::create([
+            'pelatihan_untuk' => EtamBlkPelatihan::UNTUK_PENCARI,
+            'blk_id' => $blk->id,
+            'nama_pelatihan' => 'Pelatihan CBT Skor',
+            'sumber_pembiayaan' => 0,
+            'tanggal_pendaftaran' => now()->subDay()->toDateString(),
+            'tanggal_pendaftaran_selesai' => now()->addDays(7)->toDateString(),
+            'tanggal_pelaksanaan' => now()->addDays(10)->toDateString(),
+            'tanggal_pelaksanaan_selesai' => now()->addDays(20)->toDateString(),
+            'tipe_pelatihan' => 0,
+            'status' => EtamBlkPelatihan::STATUS_AKTIF,
+            'slug' => 'pelatihan-cbt-skor-'.uniqid(),
+            'cbt_form_id' => $form->id,
+            'cbt_buka' => 1,
+        ]);
+        $admin = $this->makeUser('admin-balai', [
+            'kode_struktur' => '34',
+            'lokasi_kerja' => '64',
+        ]);
+        $peserta = EtamBlkPelatihanPeserta::create([
+            'blk_pelatihan_id' => $pelatihan->id,
+            'name' => 'Peserta CBT Skor',
+            'ktp' => '6401010101010999',
+            'email' => 'cbt.skor@example.test',
+            'hp' => '081200000099',
+            'status_pendaftaran' => EtamBlkPelatihanPeserta::STATUS_SELEKSI,
+            'created_by' => $admin->id,
+        ]);
+        EtamBlkPelatihanJawaban::create([
+            'blk_pelatihan_id' => $pelatihan->id,
+            'jenis' => EtamBlkForm::JENIS_CBT,
+            'form_id' => $form->id,
+            'blk_peserta_id' => $peserta->id,
+            'jenis_pertanyaan' => 2,
+            'urutan' => 1,
+            'wajib' => 0,
+            'pertanyaan' => 'Ibukota?',
+            'pilihan' => json_encode(['Jakarta', 'Bandung']),
+            'jawaban' => 'Jakarta',
+            'kunci' => 'Jakarta',
+            'submitted_at' => now(),
+        ]);
+        EtamBlkPelatihanJawaban::create([
+            'blk_pelatihan_id' => $pelatihan->id,
+            'jenis' => EtamBlkForm::JENIS_CBT,
+            'form_id' => $form->id,
+            'blk_peserta_id' => $peserta->id,
+            'jenis_pertanyaan' => 2,
+            'urutan' => 2,
+            'wajib' => 0,
+            'pertanyaan' => 'Warna?',
+            'pilihan' => json_encode(['Merah', 'Biru']),
+            'jawaban' => 'Merah',
+            'kunci' => 'Biru',
+            'submitted_at' => now(),
+        ]);
+
+        $ajax = $this->actingAs($admin)
+            ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->get(route('blk.pelatihan.peserta', $pelatihan->id))
+            ->assertOk();
+        $row = collect($ajax->json('data'))->firstWhere('name', 'Peserta CBT Skor');
+        $this->assertNotNull($row);
+        $this->assertSame('1/2', $row['hasil_cbt']);
+
+        $excel = $this->actingAs($admin)
+            ->get(route('blk.pelatihan.peserta.export', $pelatihan->id))
+            ->assertOk()
+            ->streamedContent();
+        $this->assertStringContainsString('Hasil CBT', $excel);
+        $this->assertStringContainsString('1/2', $excel);
     }
 
     /**

@@ -28,6 +28,8 @@ class DashboardEksekutifIntegrasiTest extends TestCase
     {
         $integrasi = UserIntegrasi::create([
             'username' => 'dash_integrasi_'.uniqid(),
+            'kode_integrasi' => 'DASHINT',
+            'nama_instansi' => 'Instansi Dashboard Integrasi',
             'password' => bcrypt('secret'),
             'client_id' => UserIntegrasi::generateClientId(),
             'api_key' => UserIntegrasi::generateApiKey(),
@@ -123,7 +125,7 @@ class DashboardEksekutifIntegrasiTest extends TestCase
             ->get(route('dashboard.eksekutif'))
             ->assertOk()
             ->assertSee('Top 5 User Integrasi')
-            ->assertSee($integrasi->username)
+            ->assertSee($integrasi->nama_instansi)
             ->assertSee('Pencari Kerja')
             ->assertSee('Perusahaan')
             ->assertSee('Lowongan')

@@ -201,6 +201,43 @@ class BlkFormAnswerService
     }
 
     /**
+     * Label skor CBT per peserta: "benar/total" (hanya yang sudah submit).
+     *
+     * @return Collection<int, string>
+     */
+    public function cbtScoreLabels(EtamBlkPelatihan $pelatihan): Collection
+    {
+        if (! $pelatihan->cbt_form_id) {
+            return collect();
+        }
+
+        $isPerusahaan = (int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENYEDIA;
+        $fk = $isPerusahaan ? 'perusahaan_peserta_id' : 'blk_peserta_id';
+
+        $rows = EtamBlkPelatihanJawaban::query()
+            ->where('blk_pelatihan_id', $pelatihan->id)
+            ->where('jenis', EtamBlkForm::JENIS_CBT)
+            ->whereNotNull($fk)
+            ->whereNotNull('submitted_at')
+            ->get(['id', $fk, 'jawaban', 'kunci']);
+
+        return $rows
+            ->groupBy($fk)
+            ->map(function (Collection $group) {
+                $score = $this->score($group);
+
+                return $score['benar'].'/'.$score['total'];
+            });
+    }
+
+    public function cbtScoreLabelFor(EtamBlkPelatihan $pelatihan, int $pesertaId, ?Collection $labels = null): string
+    {
+        $labels ??= $this->cbtScoreLabels($pelatihan);
+
+        return (string) ($labels[$pesertaId] ?? '-');
+    }
+
+    /**
      * @return array<int, string>
      */
     public function pilihanFromSnapshot(EtamBlkPelatihanJawaban $row): array

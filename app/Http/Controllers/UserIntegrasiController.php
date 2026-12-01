@@ -17,6 +17,8 @@ class UserIntegrasiController extends Controller
             $query = UserIntegrasi::query()->select([
                 'id',
                 'username',
+                'kode_integrasi',
+                'nama_instansi',
                 'client_id',
                 'api_key',
                 'status',
@@ -30,6 +32,8 @@ class UserIntegrasiController extends Controller
                 $search = $request->search['value'];
                 $query->where(function ($q) use ($search) {
                     $q->where('username', 'like', "%{$search}%")
+                        ->orWhere('kode_integrasi', 'like', "%{$search}%")
+                        ->orWhere('nama_instansi', 'like', "%{$search}%")
                         ->orWhere('client_id', 'like', "%{$search}%")
                         ->orWhere('api_key', 'like', "%{$search}%")
                         ->orWhere('keterangan', 'like', "%{$search}%");
@@ -61,6 +65,8 @@ class UserIntegrasiController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'username' => 'required|string|max:100|unique:user_integrasi,username',
+            'kode_integrasi' => 'nullable|string|max:50',
+            'nama_instansi' => 'nullable|string|max:150',
             'password' => 'required|string|min:6',
             'client_id' => 'nullable|string|max:64|unique:user_integrasi,client_id',
             'api_key' => 'nullable|string|max:128|unique:user_integrasi,api_key',
@@ -76,6 +82,8 @@ class UserIntegrasiController extends Controller
 
         UserIntegrasi::create([
             'username' => $request->username,
+            'kode_integrasi' => $request->kode_integrasi,
+            'nama_instansi' => $request->nama_instansi,
             'password' => Hash::make($request->password),
             'client_id' => $request->client_id ?: UserIntegrasi::generateClientId(),
             'api_key' => $request->api_key ?: UserIntegrasi::generateApiKey(),
@@ -97,6 +105,8 @@ class UserIntegrasiController extends Controller
             'data' => [
                 'id' => $data->id,
                 'username' => $data->username,
+                'kode_integrasi' => $data->kode_integrasi,
+                'nama_instansi' => $data->nama_instansi,
                 'client_id' => $data->client_id,
                 'api_key' => $data->api_key,
                 'status' => $data->status,
@@ -111,6 +121,8 @@ class UserIntegrasiController extends Controller
 
         $validator = Validator::make($request->all(), [
             'username' => 'required|string|max:100|unique:user_integrasi,username,'.$row->id,
+            'kode_integrasi' => 'nullable|string|max:50',
+            'nama_instansi' => 'nullable|string|max:150',
             'password' => 'nullable|string|min:6',
             'client_id' => 'required|string|max:64|unique:user_integrasi,client_id,'.$row->id,
             'api_key' => 'required|string|max:128|unique:user_integrasi,api_key,'.$row->id,
@@ -123,6 +135,8 @@ class UserIntegrasiController extends Controller
         }
 
         $row->username = $request->username;
+        $row->kode_integrasi = $request->kode_integrasi;
+        $row->nama_instansi = $request->nama_instansi;
         $row->client_id = $request->client_id;
         $row->api_key = $request->api_key;
         $row->status = (int) $request->status;

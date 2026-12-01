@@ -107,6 +107,7 @@
                                                 <th>Email</th>
                                                 <th>HP</th>
                                                 <th>Status</th>
+                                                <th>Hasil CBT</th>
                                                 <th>Hasil Wawancara</th>
                                                 @if ($isPencari)
                                                     <th>Status TTD</th>
@@ -193,6 +194,11 @@
                 },
                 {
                     data: 'status_label'
+                },
+                {
+                    data: 'hasil_cbt',
+                    orderable: false,
+                    searchable: false
                 },
                 {
                     data: 'hasil_wawancara_label',

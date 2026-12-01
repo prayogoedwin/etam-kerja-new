@@ -43,6 +43,8 @@ class PesertaController extends Controller
         }
 
         if ($request->ajax()) {
+            $cbtScores = app(BlkFormAnswerService::class)->cbtScoreLabels($pelatihan);
+
             if ((int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENYEDIA) {
                 $datas = EtamBlkPelatihanPesertaPerusahaan::query()
                     ->where('blk_pelatihan_id', $pelatihan->id)
@@ -56,6 +58,9 @@ class PesertaController extends Controller
                     })
                     ->addColumn('status_label', function (EtamBlkPelatihanPesertaPerusahaan $data) {
                         return $this->statusBadge((int) $data->status_pendaftaran);
+                    })
+                    ->addColumn('hasil_cbt', function (EtamBlkPelatihanPesertaPerusahaan $data) use ($cbtScores) {
+                        return $cbtScores[(int) $data->id] ?? '-';
                     })
                     ->addColumn('hasil_wawancara_label', function (EtamBlkPelatihanPesertaPerusahaan $data) {
                         return EtamBlkPelatihanPeserta::hasilWawancaraBadge($data->hasil_wawancara);
@@ -86,6 +91,9 @@ class PesertaController extends Controller
                 })
                 ->addColumn('status_label', function (EtamBlkPelatihanPeserta $data) {
                     return $this->statusBadge((int) $data->status_pendaftaran);
+                })
+                ->addColumn('hasil_cbt', function (EtamBlkPelatihanPeserta $data) use ($cbtScores) {
+                    return $cbtScores[(int) $data->id] ?? '-';
                 })
                 ->addColumn('hasil_wawancara_label', function (EtamBlkPelatihanPeserta $data) {
                     return EtamBlkPelatihanPeserta::hasilWawancaraBadge($data->hasil_wawancara);
@@ -129,7 +137,7 @@ class PesertaController extends Controller
         $isPencari = (int) $pelatihan->pelatihan_untuk === EtamBlkPelatihan::UNTUK_PENCARI;
         $rows = $this->pesertaExportRows($pelatihan, $request);
         $filename = $this->pesertaExportBasename($pelatihan, $request).'.xls';
-        $excelContent = $this->buildPesertaExcelContent($rows, $isPencari);
+        $excelContent = $this->buildPesertaExcelContent($rows, $isPencari, $pelatihan);
 
         return response()->streamDownload(function () use ($excelContent) {
             echo $excelContent;
@@ -154,7 +162,7 @@ class PesertaController extends Controller
 
         /** @var Collection<int, EtamBlkPelatihanPeserta> $rows */
         $rows = $this->pesertaExportRows($pelatihan, $request);
-        $excelContent = $this->buildPesertaExcelContent($rows, true);
+        $excelContent = $this->buildPesertaExcelContent($rows, true, $pelatihan);
         $basename = $this->pesertaExportBasename($pelatihan, $request);
 
         $tmp = tempnam(sys_get_temp_dir(), 'blkpesertazip');
@@ -214,7 +222,7 @@ class PesertaController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'status_pendaftaran' => 'required|in:0,1,2,3,4,5',
+            'status_pendaftaran' => 'required|in:0,1,2,3,4,5,6',
             'alasan_status' => 'nullable|string',
             'nomor_sertifikat' => 'nullable|string|max:100',
         ]);
@@ -765,16 +773,17 @@ class PesertaController extends Controller
     /**
      * @param  Collection<int, EtamBlkPelatihanPeserta|EtamBlkPelatihanPesertaPerusahaan>  $rows
      */
-    private function buildPesertaExcelContent(Collection $rows, bool $isPencari): string
+    private function buildPesertaExcelContent(Collection $rows, bool $isPencari, EtamBlkPelatihan $pelatihan): string
     {
         $identitasHeader = $isPencari ? 'NIK' : 'NIB';
         $hasilLabels = EtamBlkPelatihanPeserta::hasilWawancaraLabels();
         $statusLabels = EtamBlkPelatihanPeserta::statusLabels();
+        $cbtScores = app(BlkFormAnswerService::class)->cbtScoreLabels($pelatihan);
 
         $handle = fopen('php://temp', 'r+');
         fwrite($handle, "\xEF\xBB\xBF");
 
-        $header = ['No', 'Nama', $identitasHeader, 'Email', 'HP', 'Status', 'Hasil Wawancara'];
+        $header = ['No', 'Nama', $identitasHeader, 'Email', 'HP', 'Status', 'Hasil CBT', 'Hasil Wawancara'];
         if ($isPencari) {
             $header[] = 'Status TTD';
             $header[] = 'Nomor Sertifikat';
@@ -790,6 +799,7 @@ class PesertaController extends Controller
                 $row->email ?? '',
                 $row->hp ?? '',
                 $statusLabels[(int) $row->status_pendaftaran] ?? '',
+                $cbtScores[(int) $row->id] ?? '-',
                 $hasilLabels[$row->hasil_wawancara] ?? ($row->hasil_wawancara ? (string) $row->hasil_wawancara : ''),
             ];
             if ($isPencari) {
@@ -835,6 +845,7 @@ class PesertaController extends Controller
             3 => 'danger',
             4 => 'secondary',
             5 => 'primary',
+            6 => 'dark',
         ];
         $label = EtamBlkPelatihanPeserta::statusLabels()[$status] ?? '-';
         $color = $map[$status] ?? 'secondary';

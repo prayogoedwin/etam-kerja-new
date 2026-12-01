@@ -16,6 +16,8 @@ class UserIntegrasi extends Model
 
     protected $fillable = [
         'username',
+        'kode_integrasi',
+        'nama_instansi',
         'password',
         'client_id',
         'api_key',
@@ -103,14 +105,32 @@ class UserIntegrasi extends Model
         return $this->refresh_token_expires_at && $this->refresh_token_expires_at->isFuture();
     }
 
+    public function displayName(): string
+    {
+        if (filled($this->nama_instansi)) {
+            return (string) $this->nama_instansi;
+        }
+
+        if (filled($this->kode_integrasi)) {
+            return (string) $this->kode_integrasi;
+        }
+
+        return (string) $this->username;
+    }
+
+    public function optionLabel(): string
+    {
+        return $this->displayName().' (#'.$this->id.')';
+    }
+
     /**
      * @return Collection<int, self>
      */
     public static function optionsForFilter()
     {
         return self::query()
-            ->orderBy('username')
-            ->get(['id', 'username', 'keterangan']);
+            ->orderByRaw('COALESCE(nama_instansi, kode_integrasi, username)')
+            ->get(['id', 'username', 'kode_integrasi', 'nama_instansi', 'keterangan']);
     }
 
     public static function labelFor(?int $id, ?self $model = null): string
@@ -121,18 +141,15 @@ class UserIntegrasi extends Model
 
         $row = $model;
         if (! $row || (int) $row->id !== (int) $id) {
-            $row = self::query()->select('id', 'username', 'keterangan')->find($id);
+            $row = self::query()
+                ->select('id', 'username', 'kode_integrasi', 'nama_instansi', 'keterangan')
+                ->find($id);
         }
 
         if (! $row) {
             return '#'.$id;
         }
 
-        $label = $row->username;
-        if (filled($row->keterangan)) {
-            $label .= ' — '.$row->keterangan;
-        }
-
-        return $label.' (#'.$row->id.')';
+        return $row->optionLabel();
     }
 }

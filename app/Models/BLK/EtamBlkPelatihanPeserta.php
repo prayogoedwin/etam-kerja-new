@@ -35,6 +35,8 @@ class EtamBlkPelatihanPeserta extends Model
 
     public const STATUS_LULUS = 5;
 
+    public const STATUS_MENGUNDURKAN_DIRI = 6;
+
     public const HASIL_WAWANCARA_DIPRIORITASKAN = 'diprioritaskan';
 
     public const HASIL_WAWANCARA_TIDAK_DIPRIORITASKAN = 'tidak_diprioritaskan';
@@ -62,6 +64,7 @@ class EtamBlkPelatihanPeserta extends Model
             self::STATUS_DITOLAK => 'Ditolak',
             self::STATUS_CADANGAN => 'Cadangan',
             self::STATUS_LULUS => 'Lulus',
+            self::STATUS_MENGUNDURKAN_DIRI => 'Mengundurkan Diri',
         ];
     }
 

@@ -40,6 +40,8 @@ class DataIntegrasiFilterTest extends TestCase
 
         $this->integrasi = UserIntegrasi::create([
             'username' => 'filter_uji_'.uniqid(),
+            'kode_integrasi' => 'BLKPPN',
+            'nama_instansi' => 'BLK Kota Balikpapan',
             'password' => bcrypt('secret'),
             'client_id' => UserIntegrasi::generateClientId(),
             'api_key' => UserIntegrasi::generateApiKey(),
@@ -86,7 +88,8 @@ class DataIntegrasiFilterTest extends TestCase
             ->get(route('datapencari.index'))
             ->assertOk()
             ->assertSee('Filter User Integrasi')
-            ->assertSee($this->integrasi->username);
+            ->assertSee($this->integrasi->nama_instansi)
+            ->assertDontSee($this->integrasi->username, false);
 
         $ajax = $this->actingAs($this->admin)
             ->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
@@ -96,7 +99,8 @@ class DataIntegrasiFilterTest extends TestCase
         $names = collect($ajax->json('data'))->pluck('name');
         $this->assertTrue($names->contains($pencari->name));
         $labels = collect($ajax->json('data'))->pluck('integrasi_label');
-        $this->assertTrue($labels->contains(fn ($v) => str_contains((string) $v, $this->integrasi->username)));
+        $this->assertTrue($labels->contains('BLK Kota Balikpapan (#'.$this->integrasi->id.')'));
+        $this->assertFalse($labels->contains(fn ($v) => str_contains((string) $v, '@')));
     }
 
     public function test_data_penyedia_dan_lowongan_filter_integrasi(): void
@@ -200,6 +204,6 @@ class DataIntegrasiFilterTest extends TestCase
         $judulVia = collect($viaPenyedia->json('data'))->pluck('judul_lowongan');
         $this->assertTrue($judulVia->contains('Lowongan Via Penyedia Saja'));
         $labels = collect($viaPenyedia->json('data'))->pluck('integrasi_label');
-        $this->assertTrue($labels->contains(fn ($v) => str_contains((string) $v, $this->integrasi->username)));
+        $this->assertTrue($labels->contains('BLK Kota Balikpapan (#'.$this->integrasi->id.')'));
     }
 }
