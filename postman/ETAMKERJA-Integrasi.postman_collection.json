@@ -1,0 +1,667 @@
+{
+  "info": {
+    "_postman_id": "etamkerja-integrasi-api",
+    "name": "ETAMKERJA API Integrasi",
+    "description": "Koleksi uji API Integrasi Etam Kerja.\n\n**Cara pakai**\n1. Import file collection ini + environment `ETAMKERJA Integrasi — Uji`\n2. Pilih environment tersebut di kanan atas Postman\n3. Jalankan **0. Auth → Get Token** dulu (token tersimpan otomatis ke `access_token`)\n4. Lanjut folder lain sesuai urutan\n\n**Catatan data uji**\n- NIK/email/NIB di environment sudah contoh realistik. Jika bentrok (409), ganti angka akhir NIK / email / NIB lalu kirim ulang.\n- Username/password docs hanya untuk login halaman Swagger `/docs/api`.\n- API auth memakai `client_id` + `x-api-key`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "0. Auth",
+      "item": [
+        {
+          "name": "Get Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const json = pm.response.json();",
+                  "pm.test('status true', function () { pm.expect(json.status).to.eql(true); });",
+                  "if (json.data && json.data.access_token) {",
+                  "  pm.environment.set('access_token', json.data.access_token);",
+                  "  pm.environment.set('refresh_token', json.data.refresh_token || '');",
+                  "  pm.environment.set('id_integration', String(json.data.id_integration || ''));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"x-api-key\": \"{{x_api_key}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/token",
+            "description": "Ambil access_token. Wajib dijalankan pertama."
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.access_token) {",
+                  "  pm.environment.set('access_token', json.data.access_token);",
+                  "  pm.environment.set('refresh_token', json.data.refresh_token || '');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": \"{{client_id}}\",\n  \"x-api-key\": \"{{x_api_key}}\",\n  \"refresh_token\": \"{{refresh_token}}\"\n}"
+            },
+            "url": "{{base_url}}/auth/refresh"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Master Data",
+      "item": [
+        {
+          "name": "Jenis Kelamin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/jenis-kelamin"
+          }
+        },
+        {
+          "name": "Agama",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/agama"
+          }
+        },
+        {
+          "name": "Kabkota Kaltim",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/kabkota"
+          }
+        },
+        {
+          "name": "Kecamatan by Kabkota",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/kecamatan?kabkota_id={{kabkota_id}}"
+          }
+        },
+        {
+          "name": "Pendidikan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/pendidikan"
+          }
+        },
+        {
+          "name": "Jurusan by Pendidikan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/jurusan?pendidikan_id={{pendidikan_id}}"
+          }
+        },
+        {
+          "name": "Status Perkawinan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/status-perkawinan"
+          }
+        },
+        {
+          "name": "Sektor",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/sektor"
+          }
+        },
+        {
+          "name": "Jabatan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/jabatan"
+          }
+        },
+        {
+          "name": "Progres Lamaran",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/master/progres-lamaran"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Pencari Kerja",
+      "item": [
+        {
+          "name": "Register Pencari Kerja",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now().toString().slice(-8);",
+                  "const nik = ('64720115' + ts + '0000').substring(0, 16);",
+                  "pm.environment.set('pencari_nik', nik);",
+                  "pm.environment.set('pencari_email', 'budi.santoso.' + ts + '@mail-uji.kaltim.test');",
+                  "pm.environment.set('pencari_whatsapp', '0812' + ts + '01');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data) {",
+                  "  if (json.data.id) pm.environment.set('pencari_id', String(json.data.id));",
+                  "  if (json.data.user_id) pm.environment.set('pencari_user_id', String(json.data.user_id));",
+                  "  if (json.data.nik) pm.environment.set('pencari_nik', json.data.nik);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nik\": \"{{pencari_nik}}\",\n  \"nama\": \"Budi Santoso\",\n  \"tempat_lahir\": \"Samarinda\",\n  \"tanggal_lahir\": \"1995-01-15\",\n  \"jenis_kelamin\": \"L\",\n  \"agama_id\": 1,\n  \"kabkota_id\": {{kabkota_id}},\n  \"kecamatan_id\": {{kecamatan_id}},\n  \"alamat\": \"Jl. Pahlawan No. 45, RT 07 RW 03, Kel. Sungai Pinang Dalam\",\n  \"kodepos\": \"75117\",\n  \"pendidikan_id\": {{pendidikan_id}},\n  \"jurusan_id\": {{jurusan_id}},\n  \"tahun_lulus\": 2018,\n  \"id_status_perkawinan\": \"B\",\n  \"jabatan_harapan_id\": {{jabatan_id}},\n  \"disabilitas\": \"0\",\n  \"email\": \"{{pencari_email}}\",\n  \"password\": \"EtamKerja123!\",\n  \"whatsapp\": \"{{pencari_whatsapp}}\",\n  \"medsos\": \"instagram.com/budi.santoso\"\n}"
+            },
+            "url": "{{base_url}}/pencari/register",
+            "description": "Data contoh pencari kerja Kaltim (Samarinda). NIK & email digenerate unik tiap kirim."
+          }
+        },
+        {
+          "name": "Search Pencari by NIK",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/pencari/search?nik={{pencari_nik}}"
+          }
+        },
+        {
+          "name": "Search Pencari by Email",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/pencari/search?email={{pencari_email}}"
+          }
+        },
+        {
+          "name": "Buat AK1 dari NIK",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.id) {",
+                  "  pm.environment.set('ak1_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nik\": \"{{pencari_nik}}\"\n}"
+            },
+            "url": "{{base_url}}/ak1"
+          }
+        },
+        {
+          "name": "Detail AK1",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/ak1/{{ak1_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Perusahaan",
+      "item": [
+        {
+          "name": "Register Perusahaan",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now().toString().slice(-10);",
+                  "pm.environment.set('perusahaan_nib', '02204' + ts);",
+                  "pm.environment.set('perusahaan_email', 'hrd.ptmakmur.' + ts + '@mail-uji.kaltim.test');",
+                  "pm.environment.set('perusahaan_whatsapp', '0813' + ts + '09');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created / OK', function () {",
+                  "  pm.expect([200, 201]).to.include(pm.response.code);",
+                  "});",
+                  "const json = pm.response.json();",
+                  "if (json.data) {",
+                  "  if (json.data.id) pm.environment.set('perusahaan_id', String(json.data.id));",
+                  "  if (json.data.user_id) pm.environment.set('perusahaan_user_id', String(json.data.user_id));",
+                  "  if (json.data.nib) pm.environment.set('perusahaan_nib', json.data.nib);",
+                  "  if (json.data.email) pm.environment.set('perusahaan_email', json.data.email);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama_perusahaan\": \"PT Makmur Sentosa Kaltim\",\n  \"nib\": \"{{perusahaan_nib}}\",\n  \"sektor_id\": {{sektor_id}},\n  \"kabkota_id\": {{kabkota_id}},\n  \"kecamatan_id\": {{kecamatan_id}},\n  \"alamat\": \"Jl. MT Haryono No. 88, Komplek Perkantoran, Samarinda\",\n  \"kodepos\": \"75124\",\n  \"telpon\": \"0541738123\",\n  \"jabatan_pic\": \"Manager HRD\",\n  \"email\": \"{{perusahaan_email}}\",\n  \"password\": \"EtamPerusahaan123!\",\n  \"whatsapp\": \"{{perusahaan_whatsapp}}\",\n  \"website\": \"https://www.makmursentosa-kaltim.test\",\n  \"deskripsi\": \"Perusahaan jasa dan perdagangan umum yang beroperasi di Kalimantan Timur.\",\n  \"jenis_perusahaan\": 0,\n  \"luar_negri\": 0\n}"
+            },
+            "url": "{{base_url}}/perusahaan/register",
+            "description": "Register pemberi kerja. Simpan `user_id` untuk input lowongan."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Lowongan",
+      "item": [
+        {
+          "name": "Lowongan Publik (tanpa token)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lowongan/publik?kabkota_id={{kabkota_id}}"
+          }
+        },
+        {
+          "name": "Lowongan Internal",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lowongan/internal?per_page=10&kabkota_id={{kabkota_id}}"
+          }
+        },
+        {
+          "name": "Input Lowongan Perusahaan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.id) {",
+                  "  pm.environment.set('lowongan_id', String(json.data.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": {{perusahaan_user_id}},\n  \"judul_lowongan\": \"Staff Administrasi & Personalia\",\n  \"jabatan_id\": {{jabatan_id}},\n  \"sektor_id\": {{sektor_id}},\n  \"tanggal_start\": \"2026-12-01\",\n  \"tanggal_end\": \"2026-12-31\",\n  \"kabkota_id\": {{kabkota_id}},\n  \"lokasi_penempatan_text\": \"Samarinda Kota, Kalimantan Timur\",\n  \"kisaran_gaji\": 4500000,\n  \"kisaran_gaji_akhir\": 6500000,\n  \"jumlah_pria\": 2,\n  \"jumlah_wanita\": 2,\n  \"deskripsi\": \"Kualifikasi:\\n- Pendidikan minimal S1 semua jurusan\\n- Menguasai Microsoft Office\\n- Pengalaman administrasi/HR minimal 1 tahun lebih disukai\\n- Domisili Samarinda/Kukar\\n\\nTanggung jawab:\\n- Mengelola administrasi kepegawaian\\n- Membantu proses rekrutmen\\n- Menyusun laporan HRD bulanan\",\n  \"pendidikan_id\": {{pendidikan_id}},\n  \"jurusan_id\": {{jurusan_id}},\n  \"marital_id\": \"B\",\n  \"tipe_lowongan\": 0,\n  \"is_lowongan_disabilitas\": 0,\n  \"lingkup_lowongan\": 0,\n  \"status_id\": 1\n}"
+            },
+            "url": "{{base_url}}/lowongan",
+            "description": "Wajib `perusahaan_user_id` dari Register Perusahaan. `status_id=1` langsung aktif; `0` menunggu ACC."
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Lamaran",
+      "item": [
+        {
+          "name": "List Lamaran by Perusahaan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.data && json.data.length) {",
+                  "  pm.environment.set('lamaran_id', String(json.data[0].id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lamaran?user_id={{perusahaan_user_id}}&per_page=20",
+            "description": "Lamaran hanya muncul jika sudah ada pelamar di lowongan perusahaan ini (biasanya dari portal depan)."
+          }
+        },
+        {
+          "name": "List Lamaran by Lowongan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/lamaran?lowongan_id={{lowongan_id}}&per_page=20"
+          }
+        },
+        {
+          "name": "Update Status → Diperiksa (1)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"progres_id\": 1,\n  \"keterangan\": \"Berkas sedang diperiksa HRD\"\n}"
+            },
+            "url": "{{base_url}}/lamaran/{{lamaran_id}}/status"
+          }
+        },
+        {
+          "name": "Update Status → Panggilan (2)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"progres_id\": 2,\n  \"keterangan\": \"Dipanggil wawancara Kamis, 10.00 WITA di kantor PT Makmur Sentosa Kaltim\"\n}"
+            },
+            "url": "{{base_url}}/lamaran/{{lamaran_id}}/status"
+          }
+        },
+        {
+          "name": "Update Status → Diterima (3)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"progres_id\": 3,\n  \"keterangan\": \"Selamat, Anda diterima. Onboarding Senin depan.\"\n}"
+            },
+            "url": "{{base_url}}/lamaran/{{lamaran_id}}/status"
+          }
+        },
+        {
+          "name": "Update Status → Tidak Sesuai (5)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"progres_id\": 5,\n  \"keterangan\": \"Maaf, kualifikasi belum sesuai kebutuhan saat ini\"\n}"
+            },
+            "url": "{{base_url}}/lamaran/{{lamaran_id}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Pelatihan BLK",
+      "item": [
+        {
+          "name": "Pelatihan Publik (tanpa token)",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/pelatihan/publik?kabkota_id={{kabkota_id}}",
+            "description": "Maks 10 pelatihan aktif. Response mengandung url_detail ke web ETAM."
+          }
+        },
+        {
+          "name": "List Pelatihan (auth)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/pelatihan?kabkota_id={{kabkota_id}}&per_page=10",
+            "description": "Pagination. Filter: nama_pelatihan, blk_id, kabkota_id, pelatihan_untuk."
+          }
+        }
+      ]
+    }
+  ]
+}

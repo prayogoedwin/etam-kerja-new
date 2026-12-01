@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\Integrasi\AuthController as IntegrasiAuthController
 use App\Http\Controllers\Api\Integrasi\LamaranController as IntegrasiLamaranController;
 use App\Http\Controllers\Api\Integrasi\LowonganController as IntegrasiLowonganController;
 use App\Http\Controllers\Api\Integrasi\MasterDataController as IntegrasiMasterDataController;
+use App\Http\Controllers\Api\Integrasi\PelatihanController as IntegrasiPelatihanController;
 use App\Http\Controllers\Api\Integrasi\PencariKerjaController as IntegrasiPencariKerjaController;
 use App\Http\Controllers\Api\Integrasi\PerusahaanController as IntegrasiPerusahaanController;
 use App\Http\Controllers\Api\LowonganController;
@@ -47,10 +48,13 @@ Route::prefix('v1/integrasi')->group(function () {
     Route::post('/auth/refresh', [IntegrasiAuthController::class, 'refresh']);
 
     Route::get('/lowongan/publik', [IntegrasiLowonganController::class, 'publik']);
+    Route::get('/pelatihan/publik', [IntegrasiPelatihanController::class, 'publik']);
 
     Route::middleware('integrasi.api')->group(function () {
         Route::get('/lowongan/internal', [IntegrasiLowonganController::class, 'internal']);
         Route::post('/lowongan', [IntegrasiLowonganController::class, 'store']);
+
+        Route::get('/pelatihan', [IntegrasiPelatihanController::class, 'index']);
 
         Route::post('/pencari/register', [IntegrasiPencariKerjaController::class, 'register']);
         Route::get('/pencari/search', [IntegrasiPencariKerjaController::class, 'search']);

@@ -337,6 +337,72 @@
                                     <button type="button" class="btn btn-outline-primary btn-sm mb-3"
                                         id="add-kompetensi-penunjang">Tambah Unit Kompetensi Penunjang</button>
 
+                                    <h6 class="mt-3 mb-1">Petugas Eksternal Wawancara</h6>
+                                    <p class="text-muted small mb-2">
+                                        Petugas eksternal login lewat URL penilaian dengan username dan kode akses 6 digit.
+                                        Kode kosong akan digenerate otomatis saat disimpan.
+                                    </p>
+                                    @if ($pelatihan->id)
+                                        @include('backend.blk.pelatihan._wawancara-copy-links', ['pelatihan' => $pelatihan])
+                                    @else
+                                        <div class="alert alert-secondary py-2 mb-3">
+                                            Simpan pelatihan dulu untuk mendapatkan link daftar pertanyaan dan penilaian.
+                                        </div>
+                                    @endif
+                                    <div id="petugas-wrap">
+                                        @php
+                                            $petugasEksternal = $petugasEksternal ?? collect();
+                                            $petugasOld = old('petugas');
+                                            if (is_array($petugasOld)) {
+                                                $petugasRows = collect($petugasOld)->map(function ($row) {
+                                                    return [
+                                                        'id' => $row['id'] ?? '',
+                                                        'nama' => $row['nama'] ?? '',
+                                                        'username' => $row['username'] ?? '',
+                                                        'kode_akses' => $row['kode_akses'] ?? '',
+                                                    ];
+                                                })->all();
+                                            } else {
+                                                $petugasRows = $petugasEksternal->isEmpty()
+                                                    ? [['id' => '', 'nama' => '', 'username' => '', 'kode_akses' => '']]
+                                                    : $petugasEksternal->map(fn ($item) => [
+                                                        'id' => $item->id,
+                                                        'nama' => $item->nama,
+                                                        'username' => $item->username,
+                                                        'kode_akses' => $item->kode_akses,
+                                                    ])->all();
+                                            }
+                                        @endphp
+                                        @foreach ($petugasRows as $item)
+                                            <div class="row g-2 mb-2 petugas-row align-items-center">
+                                                <input type="hidden" name="petugas[{{ $loop->index }}][id]"
+                                                    value="{{ $item['id'] }}">
+                                                <div class="col-md-4">
+                                                    <input type="text" name="petugas[{{ $loop->index }}][nama]"
+                                                        class="form-control" placeholder="Nama petugas"
+                                                        value="{{ $item['nama'] }}">
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <input type="text" name="petugas[{{ $loop->index }}][username]"
+                                                        class="form-control" placeholder="Username"
+                                                        value="{{ $item['username'] }}">
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <input type="text" name="petugas[{{ $loop->index }}][kode_akses]"
+                                                        class="form-control" placeholder="6 digit / kosong = auto"
+                                                        maxlength="6" inputmode="numeric" pattern="[0-9]{6}"
+                                                        value="{{ $item['kode_akses'] }}">
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <button type="button"
+                                                        class="btn btn-danger btn-remove-petugas w-100">Hapus</button>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                    <button type="button" class="btn btn-outline-primary btn-sm mb-3"
+                                        id="add-petugas">Tambah Petugas Eksternal</button>
+
                                     <div class="mt-3">
                                         <button type="submit" class="btn btn-primary">Simpan</button>
                                         <a href="{{ route('blk.pelatihan.index') }}" class="btn btn-secondary">Kembali</a>
@@ -376,6 +442,49 @@
             });
             $(document).on('click', '.btn-remove-row', function() {
                 $(this).closest('.input-group').remove();
+            });
+
+            function nextPetugasIndex() {
+                return $('#petugas-wrap .petugas-row').length;
+            }
+
+            function petugasRowHtml(index) {
+                return '<div class="row g-2 mb-2 petugas-row align-items-center">' +
+                    '<input type="hidden" name="petugas[' + index + '][id]" value="">' +
+                    '<div class="col-md-4"><input type="text" name="petugas[' + index +
+                    '][nama]" class="form-control" placeholder="Nama petugas"></div>' +
+                    '<div class="col-md-3"><input type="text" name="petugas[' + index +
+                    '][username]" class="form-control" placeholder="Username"></div>' +
+                    '<div class="col-md-3"><input type="text" name="petugas[' + index +
+                    '][kode_akses]" class="form-control" placeholder="6 digit / kosong = auto" maxlength="6" inputmode="numeric" pattern="[0-9]{6}"></div>' +
+                    '<div class="col-md-2"><button type="button" class="btn btn-danger btn-remove-petugas w-100">Hapus</button></div>' +
+                    '</div>';
+            }
+
+            $('#add-petugas').on('click', function() {
+                $('#petugas-wrap').append(petugasRowHtml(nextPetugasIndex()));
+            });
+            $(document).on('click', '.btn-remove-petugas', function() {
+                $(this).closest('.petugas-row').remove();
+            });
+            $(document).on('click', '.btn-copy-url', function() {
+                var target = $($(this).data('target'));
+                var url = target.val() || target.text();
+                var btn = $(this);
+                var done = function() {
+                    var original = btn.text();
+                    btn.text('Tersalin');
+                    setTimeout(function() {
+                        btn.text(original);
+                    }, 1500);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(done);
+                } else {
+                    target.trigger('select');
+                    document.execCommand('copy');
+                    done();
+                }
             });
 
             function filterTemplates() {

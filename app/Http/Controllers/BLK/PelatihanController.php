@@ -11,6 +11,7 @@ use App\Models\BLK\EtamBlkPelatihanJawaban;
 use App\Models\BLK\EtamBlkPelatihanKompetensi;
 use App\Models\BLK\EtamBlkPelatihanPeserta;
 use App\Models\BLK\EtamBlkPelatihanPesertaPerusahaan;
+use App\Models\BLK\EtamBlkPelatihanPetugasEksternal;
 use App\Models\BLK\EtamBlkPelatihanSyarat;
 use App\Models\UserPencari;
 use App\Models\UserPenyedia;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class PelatihanController extends Controller
@@ -210,6 +212,7 @@ class PelatihanController extends Controller
         $fasilitas = collect();
         $kompetensiInti = collect();
         $kompetensiPenunjang = collect();
+        $petugasEksternal = collect();
         $isBlkStaff = $this->isBlkStaffRole();
         [$wawancaraTemplates, $pretestTemplates, $cbtTemplates] = $this->formTemplates();
 
@@ -220,6 +223,7 @@ class PelatihanController extends Controller
             'fasilitas',
             'kompetensiInti',
             'kompetensiPenunjang',
+            'petugasEksternal',
             'isBlkStaff',
             'wawancaraTemplates',
             'pretestTemplates',
@@ -251,6 +255,7 @@ class PelatihanController extends Controller
             $pelatihan->save();
 
             $this->syncSyaratFasilitas($pelatihan, $request);
+            $this->syncPetugasEksternal($pelatihan, $request);
 
             DB::commit();
 
@@ -278,6 +283,7 @@ class PelatihanController extends Controller
         $fasilitas = $pelatihan->fasilitas()->get();
         $kompetensiInti = $pelatihan->kompetensiInti()->get();
         $kompetensiPenunjang = $pelatihan->kompetensiPenunjang()->get();
+        $petugasEksternal = $pelatihan->petugasEksternal()->orderBy('id')->get();
         $isBlkStaff = $this->isBlkStaffRole();
         [$wawancaraTemplates, $pretestTemplates, $cbtTemplates] = $this->formTemplates();
 
@@ -288,6 +294,7 @@ class PelatihanController extends Controller
             'fasilitas',
             'kompetensiInti',
             'kompetensiPenunjang',
+            'petugasEksternal',
             'isBlkStaff',
             'wawancaraTemplates',
             'pretestTemplates',
@@ -328,6 +335,7 @@ class PelatihanController extends Controller
             $pelatihan->kompetensi()->update(['deleted_by' => Auth::id()]);
             $pelatihan->kompetensi()->delete();
             $this->syncSyaratFasilitas($pelatihan, $request);
+            $this->syncPetugasEksternal($pelatihan, $request);
 
             DB::commit();
 
@@ -397,6 +405,11 @@ class PelatihanController extends Controller
             'cbt_form_id' => 'nullable|integer',
             'cbt_buka' => 'nullable',
             'regenerate_cbt_kode' => 'nullable',
+            'petugas' => 'nullable|array',
+            'petugas.*.id' => 'nullable|integer',
+            'petugas.*.nama' => 'nullable|string|max:255',
+            'petugas.*.username' => 'nullable|string|max:100',
+            'petugas.*.kode_akses' => 'nullable|digits:6',
         ]);
     }
 
@@ -474,6 +487,93 @@ class PelatihanController extends Controller
 
         $this->syncKompetensi($pelatihan, $request, 'kompetensi_inti', EtamBlkPelatihanKompetensi::TIPE_INTI);
         $this->syncKompetensi($pelatihan, $request, 'kompetensi_penunjang', EtamBlkPelatihanKompetensi::TIPE_PENUNJANG);
+    }
+
+    private function syncPetugasEksternal(EtamBlkPelatihan $pelatihan, Request $request): void
+    {
+        $rows = collect((array) $request->input('petugas', []))
+            ->map(function ($row) {
+                return [
+                    'id' => (int) ($row['id'] ?? 0) ?: null,
+                    'nama' => trim((string) ($row['nama'] ?? '')),
+                    'username' => trim((string) ($row['username'] ?? '')),
+                    'kode_akses' => preg_replace('/\D+/', '', (string) ($row['kode_akses'] ?? '')),
+                ];
+            })
+            ->filter(fn (array $row) => $row['nama'] !== '' || $row['username'] !== '')
+            ->values();
+
+        $usernames = $rows->pluck('username')->filter()->map(fn ($u) => strtolower($u));
+        if ($usernames->count() !== $usernames->unique()->count()) {
+            throw ValidationException::withMessages([
+                'petugas' => 'Username petugas eksternal harus unik dalam pelatihan ini.',
+            ]);
+        }
+
+        foreach ($rows as $index => $row) {
+            if ($row['nama'] === '' || $row['username'] === '') {
+                throw ValidationException::withMessages([
+                    'petugas.'.$index.'.nama' => 'Nama dan username petugas eksternal wajib diisi.',
+                ]);
+            }
+
+            $kode = $row['kode_akses'];
+            if ($kode !== '' && strlen($kode) !== 6) {
+                throw ValidationException::withMessages([
+                    'petugas.'.$index.'.kode_akses' => 'Kode akses harus 6 digit angka.',
+                ]);
+            }
+        }
+
+        $keptIds = [];
+
+        foreach ($rows as $row) {
+            $kode = $row['kode_akses'] !== ''
+                ? $row['kode_akses']
+                : EtamBlkPelatihanPetugasEksternal::generateKodeAkses();
+
+            if ($row['id']) {
+                $petugas = EtamBlkPelatihanPetugasEksternal::query()
+                    ->where('blk_pelatihan_id', $pelatihan->id)
+                    ->whereKey($row['id'])
+                    ->first();
+
+                if ($petugas) {
+                    $petugas->fill([
+                        'nama' => $row['nama'],
+                        'username' => $row['username'],
+                        'kode_akses' => $kode,
+                        'updated_by' => Auth::id(),
+                    ]);
+                    $petugas->save();
+                    $keptIds[] = $petugas->id;
+
+                    continue;
+                }
+            }
+
+            $petugas = EtamBlkPelatihanPetugasEksternal::create([
+                'blk_pelatihan_id' => $pelatihan->id,
+                'nama' => $row['nama'],
+                'username' => $row['username'],
+                'kode_akses' => $kode,
+                'created_by' => Auth::id(),
+                'updated_by' => Auth::id(),
+            ]);
+            $keptIds[] = $petugas->id;
+        }
+
+        $toDelete = EtamBlkPelatihanPetugasEksternal::query()
+            ->where('blk_pelatihan_id', $pelatihan->id)
+            ->when($keptIds !== [], fn ($q) => $q->whereNotIn('id', $keptIds))
+            ->when($keptIds === [], fn ($q) => $q)
+            ->get();
+
+        foreach ($toDelete as $petugas) {
+            $petugas->deleted_by = Auth::id();
+            $petugas->save();
+            $petugas->delete();
+        }
     }
 
     private function syncKompetensi(EtamBlkPelatihan $pelatihan, Request $request, string $field, string $tipe): void

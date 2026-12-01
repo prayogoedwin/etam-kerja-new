@@ -124,6 +124,11 @@ class EtamBlkPelatihan extends Model
         return $this->hasMany(EtamBlkPelatihanPesertaPerusahaan::class, 'blk_pelatihan_id', 'id');
     }
 
+    public function petugasEksternal(): HasMany
+    {
+        return $this->hasMany(EtamBlkPelatihanPetugasEksternal::class, 'blk_pelatihan_id', 'id');
+    }
+
     public function wawancaraForm(): BelongsTo
     {
         return $this->belongsTo(EtamBlkForm::class, 'wawancara_form_id', 'id');

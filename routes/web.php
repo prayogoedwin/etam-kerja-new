@@ -19,6 +19,7 @@ use App\Http\Controllers\BLK\PesertaController;
 use App\Http\Controllers\BLK\PesertaFormController;
 use App\Http\Controllers\BLK\TtdController;
 use App\Http\Controllers\BLK\UserBlkController;
+use App\Http\Controllers\BLK\WawancaraPetugasController;
 use App\Http\Controllers\DashboardEksekutifController;
 use App\Http\Controllers\DashboardEksekutifKabkotaController;
 use App\Http\Controllers\DashboardPimpinanController;
@@ -92,6 +93,12 @@ Route::get('/depan/jobfair/{id}', [DepanController::class, 'jobfair_show'])->nam
 Route::get('/depan/pelatihan', [DepanController::class, 'pelatihan'])->name('depan.pelatihan');
 Route::get('/depan/pelatihan/{id}', [DepanController::class, 'pelatihan_show'])->name('depan.pelatihan.show');
 Route::get('/depan/pelatihan/{id}/daftar', [DepanController::class, 'pelatihan_daftar'])->name('depan.pelatihan.daftar');
+Route::get('/depan/pelatihan/{id}/wawancara-pertanyaan', [WawancaraPetugasController::class, 'pertanyaan'])->name('blk.wawancara.petugas.pertanyaan');
+Route::get('/depan/pelatihan/{id}/wawancara-petugas', [WawancaraPetugasController::class, 'loginForm'])->name('blk.wawancara.petugas.login');
+Route::post('/depan/pelatihan/{id}/wawancara-petugas', [WawancaraPetugasController::class, 'login'])->name('blk.wawancara.petugas.login.store');
+Route::post('/depan/pelatihan/{id}/wawancara-petugas/logout', [WawancaraPetugasController::class, 'logout'])->name('blk.wawancara.petugas.logout');
+Route::get('/depan/pelatihan/{id}/wawancara-petugas/form', [WawancaraPetugasController::class, 'form'])->name('blk.wawancara.petugas.form');
+Route::post('/depan/pelatihan/{id}/wawancara-petugas/form', [WawancaraPetugasController::class, 'store'])->name('blk.wawancara.petugas.store');
 Route::get('/depan/berita', [DepanController::class, 'berita']);
 Route::get('/depan/berita/{id}', [DepanController::class, 'show'])->name('berita.show');
 Route::post('/depan/daftar-akun', [DepanController::class, 'daftar_akun'])->name('daftar-akun');
@@ -175,7 +182,7 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
     Route::post('jobfair/{jobfairId}/perusahaan/{userId}/lowongan/{id}', [JobFairController::class, 'updateLowongan'])->name('jobfair.lowongan.update');
     Route::delete('jobfair/{jobfairId}/perusahaan/{userId}/lowongan/{id}', [JobFairController::class, 'destroyLowongan'])->name('jobfair.lowongan.destroy');
 
-     // Helper Routes
+    // Helper Routes
     Route::get('api/jobfair/get-all-pendidikan', [JobFairController::class, 'getAllPendidikan'])->name('jobfair.get-all-pendidikan');
     Route::get('get-jurusan-bypendidikan/{id}', [JobFairController::class, 'getJurusanByPendidikan'])->name('get-jurusan-bypendidikan-jobfair');
 

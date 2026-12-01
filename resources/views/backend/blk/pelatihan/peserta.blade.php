@@ -32,7 +32,7 @@
                                         <p class="mb-1">Untuk:
                                             {{ \App\Models\BLK\EtamBlkPelatihan::untukLabels()[(int) $pelatihan->pelatihan_untuk] ?? '-' }}
                                         </p>
-                                        <p class="mb-0">
+                                        <p class="mb-2">
                                             Wawancara:
                                             @if ($pelatihan->wawancara_form_id)
                                                 <span class="badge bg-success">{{ $pelatihan->wawancaraForm->nama ?? 'Terpasang' }}</span>
@@ -63,6 +63,7 @@
                                                 <span class="badge bg-secondary">Tidak ada</span>
                                             @endif
                                         </p>
+                                        @include('backend.blk.pelatihan._wawancara-copy-links', ['pelatihan' => $pelatihan])
                                     </div>
                                     <div class="col-sm-4 text-end">
                                         @if ($pelatihan->cbt_form_id)
@@ -358,5 +359,25 @@
                 }
             });
         }
+
+        $(document).on('click', '.btn-copy-url', function() {
+            var target = $($(this).data('target'));
+            var url = target.val() || target.text();
+            var btn = $(this);
+            var done = function() {
+                var original = btn.text();
+                btn.text('Tersalin');
+                setTimeout(function() {
+                    btn.text(original);
+                }, 1500);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(done);
+            } else {
+                target.trigger('select');
+                document.execCommand('copy');
+                done();
+            }
+        });
     </script>
 @endpush

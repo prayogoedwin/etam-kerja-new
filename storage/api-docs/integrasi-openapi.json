@@ -3,7 +3,7 @@
   "info": {
     "title": "ETAMKERJA API Integrasi",
     "description": "API integrasi eksternal Etam Kerja Kalimantan Timur.\n\n**Alur autentikasi (penting):**\n1. Jalankan `POST /auth/token` dengan body `client_id` + `x-api-key` (dari menu User Integrasi)\n2. Copy **`access_token`** dari response (bukan x-api-key)\n3. Klik **Authorize** → paste ke **BearerAuth saja** → Authorize\n4. Baru Execute endpoint lain (master, pencari, perusahaan, lowongan, lamaran)\n\nCatatan: setiap kali Get Token ulang, token lama otomatis invalid. Authorize ulang dengan `access_token` terbaru.\n\nUsername/password user integrasi hanya untuk login halaman Swagger ini.",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "contact": {
       "name": "ETAMKERJA",
       "url": "https://etamkerja.kaltimprov.go.id"
@@ -55,6 +55,10 @@
     {
       "name": "9. Lamaran",
       "description": "Lihat dan update status lamaran"
+    },
+    {
+      "name": "10. Pelatihan BLK",
+      "description": "List pelatihan BLK aktif + url detail web ETAM"
     }
   ],
   "components": {
@@ -662,6 +666,92 @@
             "type": "string",
             "nullable": true,
             "example": "Silakan datang wawancara Senin"
+          }
+        }
+      },
+      "PelatihanItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "nama_pelatihan": {
+            "type": "string"
+          },
+          "blk_id": {
+            "type": "integer"
+          },
+          "nama_blk": {
+            "type": "string",
+            "nullable": true
+          },
+          "kabkota_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "kabkota": {
+            "type": "string",
+            "nullable": true
+          },
+          "pelatihan_untuk": {
+            "type": "integer",
+            "example": 0
+          },
+          "pelatihan_untuk_label": {
+            "type": "string",
+            "example": "Pencari Kerja"
+          },
+          "tipe_pelatihan": {
+            "type": "integer",
+            "example": 0
+          },
+          "tipe_pelatihan_label": {
+            "type": "string",
+            "example": "Offline"
+          },
+          "sumber_pembiayaan": {
+            "type": "integer"
+          },
+          "sumber_pembiayaan_label": {
+            "type": "string",
+            "nullable": true
+          },
+          "tanggal_pendaftaran": {
+            "type": "string",
+            "nullable": true
+          },
+          "tanggal_pendaftaran_selesai": {
+            "type": "string",
+            "nullable": true
+          },
+          "tanggal_pelaksanaan": {
+            "type": "string",
+            "nullable": true
+          },
+          "tanggal_pelaksanaan_selesai": {
+            "type": "string",
+            "nullable": true
+          },
+          "deskripsi": {
+            "type": "string",
+            "nullable": true
+          },
+          "poster_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "integer",
+            "example": 1
+          },
+          "status_label": {
+            "type": "string",
+            "example": "Aktif"
+          },
+          "url_detail": {
+            "type": "string",
+            "example": "https://etamkerja.kaltimprov.go.id/depan/pelatihan/xxx",
+            "description": "URL halaman detail pelatihan di web ETAM"
           }
         }
       }
@@ -1788,6 +1878,170 @@
         "responses": {
           "200": {
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/pelatihan/publik": {
+      "get": {
+        "tags": [
+          "10. Pelatihan BLK"
+        ],
+        "summary": "List pelatihan BLK publik (maks 10, tanpa token)",
+        "operationId": "pelatihanPublik",
+        "parameters": [
+          {
+            "name": "nama_pelatihan",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blk_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "kabkota_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 6472
+            }
+          },
+          {
+            "name": "pelatihan_untuk",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ]
+            },
+            "description": "0=pencari (default), 1=penyedia"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PelatihanItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pelatihan": {
+      "get": {
+        "tags": [
+          "10. Pelatihan BLK"
+        ],
+        "summary": "List pelatihan BLK (auth, pagination)",
+        "operationId": "pelatihanIndex",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nama_pelatihan",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "blk_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "kabkota_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 6472
+            }
+          },
+          {
+            "name": "pelatihan_untuk",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                0,
+                1
+              ]
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "id_integration": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PelatihanItem"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
           }
         }
       }
