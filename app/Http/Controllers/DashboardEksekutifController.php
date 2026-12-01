@@ -122,6 +122,7 @@ class DashboardEksekutifController extends Controller
                     'total' => $pencari + $perusahaan + $lowongan,
                 ];
             })
+            ->filter(fn ($row) => $row->total > 0)
             ->sortByDesc('total')
             ->take(5)
             ->values();

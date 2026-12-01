@@ -280,87 +280,69 @@
         }
 
         .card-integrasi {
-            background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(126, 34, 206, 0.05));
-            border-color: rgba(168, 85, 247, 0.35);
-            margin-bottom: 16px;
+            background: linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(126, 34, 206, 0.04));
+            border-color: rgba(168, 85, 247, 0.28);
         }
 
-        .integrasi-list {
+        .integrasi-row {
             display: flex;
             flex-direction: column;
-            gap: 10px;
-        }
-
-        .integrasi-item {
-            padding: 12px 14px;
+            gap: 4px;
+            padding: 8px 10px;
             background: rgba(255, 255, 255, 0.05);
-            border-radius: 10px;
-            border: 1px solid rgba(168, 85, 247, 0.2);
+            border-radius: 6px;
         }
 
-        .integrasi-head {
+        .integrasi-row-top {
             display: flex;
             align-items: center;
-            gap: 10px;
-            margin-bottom: 10px;
+            gap: 8px;
+            min-width: 0;
         }
 
-        .integrasi-head .rank {
-            width: 20px;
-            height: 20px;
+        .integrasi-row-top .rank {
+            width: 16px;
+            height: 16px;
             background: linear-gradient(135deg, #a855f7, #6366f1);
             border-radius: 50%;
-            display: inline-flex;
+            display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.65rem;
+            font-size: 0.55rem;
             font-weight: 700;
             flex-shrink: 0;
         }
 
-        .integrasi-head .name {
+        .integrasi-row-top .name {
             flex: 1;
-            font-size: 0.85rem;
+            font-size: 0.7rem;
             font-weight: 600;
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
         }
 
-        .integrasi-head .meta {
-            font-size: 0.7rem;
+        .integrasi-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            padding-left: 24px;
+        }
+
+        .integrasi-chip {
+            font-size: 0.58rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            background: rgba(15, 23, 42, 0.45);
+            border: 1px solid rgba(168, 85, 247, 0.25);
+            border-radius: 999px;
+            padding: 2px 7px;
+            white-space: nowrap;
+        }
+
+        .integrasi-chip strong {
             color: #c4b5fd;
-            font-weight: 500;
-        }
-
-        .integrasi-metrics {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-        }
-
-        .integrasi-metric {
-            text-align: center;
-            padding: 8px 6px;
-            background: rgba(15, 23, 42, 0.35);
-            border-radius: 8px;
-        }
-
-        .integrasi-metric .value {
-            display: block;
-            font-size: 1.1rem;
             font-weight: 800;
-            color: #c4b5fd;
-            line-height: 1.1;
-        }
-
-        .integrasi-metric .label {
-            display: block;
-            margin-top: 2px;
-            font-size: 0.55rem;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            color: #94a3b8;
         }
 
         /* Gender Split */
@@ -669,47 +651,6 @@
             </div>
         </div>
 
-        <div class="card card-integrasi">
-            <div class="card-header">
-                <div class="card-title">🔗 Top 5 User Integrasi</div>
-            </div>
-            <div class="card-body">
-                <div class="integrasi-list">
-                    @forelse($top_integrasi as $index => $item)
-                    <div class="integrasi-item">
-                        <div class="integrasi-head">
-                            <span class="rank">{{ $index + 1 }}</span>
-                            <span class="name">
-                                {{ $item->username }}{{ $item->keterangan ? ' — '.$item->keterangan : '' }}
-                                <span class="meta">(#{{ $item->id }})</span>
-                            </span>
-                        </div>
-                        <div class="integrasi-metrics">
-                            <div class="integrasi-metric">
-                                <span class="value">{{ number_format($item->pencari) }}</span>
-                                <span class="label">Pencari Kerja</span>
-                            </div>
-                            <div class="integrasi-metric">
-                                <span class="value">{{ number_format($item->perusahaan) }}</span>
-                                <span class="label">Perusahaan</span>
-                            </div>
-                            <div class="integrasi-metric">
-                                <span class="value">{{ number_format($item->lowongan) }}</span>
-                                <span class="label">Lowongan</span>
-                            </div>
-                        </div>
-                    </div>
-                    @empty
-                    <div class="integrasi-item">
-                        <div class="integrasi-head">
-                            <span class="name">Belum ada data user integrasi</span>
-                        </div>
-                    </div>
-                    @endforelse
-                </div>
-            </div>
-        </div>
-
         <!-- 5 Cards Grid -->
         <div class="cards-grid">
             <!-- Column 1: Pencari Kerja -->
@@ -942,6 +883,37 @@
 
             <!-- Column 3: Pendidikan & Jurusan -->
             <div class="card-column">
+                <!-- Card: Top 5 User Integrasi -->
+                <div class="card card-integrasi">
+                    <div class="card-header">
+                        <div class="card-title">🔗 Top 5 User Integrasi</div>
+                    </div>
+                    <div class="card-body">
+                        <ul class="top-list">
+                            @forelse($top_integrasi as $index => $item)
+                            @php
+                                $integrasiLabel = $item->keterangan ?: $item->username;
+                            @endphp
+                            <li class="integrasi-row">
+                                <div class="integrasi-row-top">
+                                    <span class="rank">{{ $index + 1 }}</span>
+                                    <span class="name" title="{{ $item->username }} (#{{ $item->id }})">{{ $integrasiLabel }}</span>
+                                </div>
+                                <div class="integrasi-chips">
+                                    <span class="integrasi-chip">Pencari <strong>{{ number_format($item->pencari) }}</strong></span>
+                                    <span class="integrasi-chip">Perusahaan <strong>{{ number_format($item->perusahaan) }}</strong></span>
+                                    <span class="integrasi-chip">Lowongan <strong>{{ number_format($item->lowongan) }}</strong></span>
+                                </div>
+                            </li>
+                            @empty
+                            <li class="top-item">
+                                <span class="name">Tidak ada data</span>
+                            </li>
+                            @endforelse
+                        </ul>
+                    </div>
+                </div>
+
                 <!-- Card: Top 5 Pendidikan -->
                 <div class="card">
                     <div class="card-header">
