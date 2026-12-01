@@ -16,6 +16,7 @@ use App\Models\Pengawasan\Pjk3\EtamPjk3Suket;
 use App\Models\UserBkk;
 use App\Models\UserPencari;
 use App\Models\UserPenyedia;
+use App\Services\Dashboard\LayananProvinsiStatsService;
 use App\Services\Pengawasan\SuketSampleDokumen;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,6 +25,8 @@ use Illuminate\Support\Facades\Validator;
 
 class BackController extends Controller
 {
+    public function __construct(private LayananProvinsiStatsService $layananStats) {}
+
     //
     public function index()
     {
@@ -78,8 +81,9 @@ class BackController extends Controller
             $pencariKerja = $pencariKerja->count();
             $penyedia = $penyedia->count();
             $bkk = $bkk->count();
+            $layanan = $this->layananStats->ringkasan();
 
-            return view('backend.dashboard.index', compact('lowonganPending', 'lamaranBelumProses', 'ak1', 'pencariKerja', 'penyedia', 'bkk'));
+            return view('backend.dashboard.index', compact('lowonganPending', 'lamaranBelumProses', 'ak1', 'pencariKerja', 'penyedia', 'bkk', 'layanan'));
         }
 
         if (Auth::user()->roles[0]['name'] == 'pencari-kerja') {
@@ -183,7 +187,9 @@ class BackController extends Controller
         // admin bidang K3 / Norma Kerja
         if (Auth::user()->roles[0]['name'] == 'admin-bidang'
             && in_array((string) Auth::user()->kode_struktur, ['21', '22'], true)) {
-            return view('backend.dashboard.index_bidangk3');
+            $layanan = $this->layananStats->ringkasan();
+
+            return view('backend.dashboard.index_bidangk3', compact('layanan'));
         }
 
         // petugas (pengawas) bidang K3 (Seksi K3)
@@ -194,16 +200,22 @@ class BackController extends Controller
         // Admin / Kepala Bidang Pembinaan dan Pengawasan
         if (in_array(Auth::user()->roles[0]['name'], ['admin-bidang', 'kepala-bidang'], true)
             && (string) Auth::user()->kode_struktur === '2') {
-            return view('backend.dashboard.index_kepalabidangk3');
+            $layanan = $this->layananStats->ringkasan();
+
+            return view('backend.dashboard.index_kepalabidangk3', compact('layanan'));
         }
 
         // Kasi K3 / Norma Kerja
         if (Auth::user()->roles[0]['name'] == 'kepala-seksi'
             && in_array((string) Auth::user()->kode_struktur, ['21', '22'], true)) {
-            return view('backend.dashboard.index_bidangk3kasi');
+            $layanan = $this->layananStats->ringkasan();
+
+            return view('backend.dashboard.index_bidangk3kasi', compact('layanan'));
         }
 
-        return view('backend.dashboard.index_bidangk3');
+        $layanan = $this->layananStats->ringkasan();
+
+        return view('backend.dashboard.index_bidangk3', compact('layanan'));
     }
 
     public function sample()

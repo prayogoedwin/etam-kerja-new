@@ -22,7 +22,7 @@
                 </div>
 
                 <div class="row">
-                    @include('backend.dashboard._sample-suket-preview')
+                    @include('backend.dashboard._layanan-stats-cards')
                 </div>
 
             </div>

@@ -9,6 +9,7 @@ use App\Models\Jurusan;
 use App\Models\Kabkota;
 use App\Models\Kecamatan;
 use App\Models\Pendidikan;
+use App\Models\Sektor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -108,6 +109,31 @@ class MasterDataController extends Controller
         $data = Jabatan::active()->ordered()->select('id', 'nama')->get();
 
         return $this->ok('Berhasil get data jabatan harapan', $data);
+    }
+
+    public function jabatan()
+    {
+        $data = Jabatan::active()->ordered()->select('id', 'nama')->get();
+
+        return $this->ok('Berhasil get data jabatan', $data);
+    }
+
+    public function sektor()
+    {
+        $data = Sektor::query()->select('id', 'name')->orderBy('name')->get();
+
+        return $this->ok('Berhasil get data sektor', $data);
+    }
+
+    public function progresLamaran()
+    {
+        $data = DB::table('etam_progres')
+            ->select('kode as id', 'name')
+            ->where('modul', 'lamaran')
+            ->orderBy('kode')
+            ->get();
+
+        return $this->ok('Berhasil get data progres lamaran', $data);
     }
 
     private function ok(string $message, $data)

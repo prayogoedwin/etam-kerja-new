@@ -10,7 +10,7 @@
                         <div class="row align-items-center">
                             <div class="col-md-12">
                                 <div class="page-header-title">
-                                    <h5 class="m-b-10">Dashboard Bidang K3c</h5>
+                                    <h5 class="m-b-10">Dashboard Bidang K3</h5>
                                 </div>
                                 <ul class="breadcrumb">
                                     <li class="breadcrumb-item"><a href="#"><i class="feather icon-home"></i></a></li>
@@ -22,7 +22,7 @@
                 </div>
 
                 <div class="row">
-                    @include('backend.dashboard._sample-suket-preview')
+                    @include('backend.dashboard._layanan-stats-cards')
                 </div>
 
             </div>

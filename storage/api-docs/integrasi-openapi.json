@@ -2,8 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "ETAMKERJA API Integrasi",
-    "description": "API integrasi eksternal Etam Kerja Kalimantan Timur.\n\n**Alur autentikasi (penting):**\n1. Jalankan `POST /auth/token` dengan body `client_id` + `x-api-key` (dari menu User Integrasi)\n2. Copy **`access_token`** dari response (bukan x-api-key)\n3. Klik **Authorize** → paste ke **BearerAuth saja** → Authorize\n4. Baru Execute endpoint lain (master, pencari, dll)\n\nCatatan: setiap kali Get Token ulang, token lama otomatis invalid. Authorize ulang dengan `access_token` terbaru.\n\nUsername/password user integrasi hanya untuk login halaman Swagger ini.",
-    "version": "1.0.0",
+    "description": "API integrasi eksternal Etam Kerja Kalimantan Timur.\n\n**Alur autentikasi (penting):**\n1. Jalankan `POST /auth/token` dengan body `client_id` + `x-api-key` (dari menu User Integrasi)\n2. Copy **`access_token`** dari response (bukan x-api-key)\n3. Klik **Authorize** → paste ke **BearerAuth saja** → Authorize\n4. Baru Execute endpoint lain (master, pencari, perusahaan, lowongan, lamaran)\n\nCatatan: setiap kali Get Token ulang, token lama otomatis invalid. Authorize ulang dengan `access_token` terbaru.\n\nUsername/password user integrasi hanya untuk login halaman Swagger ini.",
+    "version": "1.1.0",
     "contact": {
       "name": "ETAMKERJA",
       "url": "https://etamkerja.kaltimprov.go.id"
@@ -16,13 +16,46 @@
     }
   ],
   "tags": [
-    { "name": "0. Auth", "description": "Get & refresh token" },
-    { "name": "1. Lowongan Publik", "description": "Lowongan publik (maks 10)" },
-    { "name": "2. Lowongan Internal", "description": "Lowongan internal dengan pagination" },
-    { "name": "3. Register Pencari", "description": "Registrasi pencari kerja" },
-    { "name": "4. Pencarian Pencari", "description": "Cari pencari by id / email / nik" },
-    { "name": "5. AK1", "description": "Read, detail, tambah AK1" },
-    { "name": "6. Master Data", "description": "Referensi dropdown form" }
+    {
+      "name": "0. Auth",
+      "description": "Get & refresh token"
+    },
+    {
+      "name": "1. Lowongan Publik",
+      "description": "Lowongan publik (maks 10)"
+    },
+    {
+      "name": "2. Lowongan Internal",
+      "description": "Lowongan internal dengan pagination"
+    },
+    {
+      "name": "3. Register Pencari",
+      "description": "Registrasi pencari kerja"
+    },
+    {
+      "name": "4. Pencarian Pencari",
+      "description": "Cari pencari by id / email / nik"
+    },
+    {
+      "name": "5. AK1",
+      "description": "Read, detail, tambah AK1"
+    },
+    {
+      "name": "6. Master Data",
+      "description": "Referensi dropdown form"
+    },
+    {
+      "name": "7. Register Perusahaan",
+      "description": "Registrasi pemberi kerja / perusahaan"
+    },
+    {
+      "name": "8. Input Lowongan",
+      "description": "Buat lowongan milik perusahaan integrasi"
+    },
+    {
+      "name": "9. Lamaran",
+      "description": "Lihat dan update status lamaran"
+    }
   ],
   "components": {
     "securitySchemes": {
@@ -37,105 +70,599 @@
       "ApiResponse": {
         "type": "object",
         "properties": {
-          "status": { "type": "boolean", "example": true },
-          "message": { "type": "string", "example": "Berhasil" },
+          "status": {
+            "type": "boolean",
+            "example": true
+          },
+          "message": {
+            "type": "string",
+            "example": "Berhasil"
+          },
           "data": {}
         }
       },
       "TokenData": {
         "type": "object",
         "properties": {
-          "access_token": { "type": "string" },
-          "refresh_token": { "type": "string" },
-          "token_type": { "type": "string", "example": "Bearer" },
-          "expires_in": { "type": "integer", "example": 86400 },
-          "refresh_expires_in": { "type": "integer", "example": 2592000 },
-          "id_integration": { "type": "integer", "example": 1 },
-          "keterangan": { "type": "string" }
+          "access_token": {
+            "type": "string"
+          },
+          "refresh_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "example": 86400
+          },
+          "refresh_expires_in": {
+            "type": "integer",
+            "example": 2592000
+          },
+          "id_integration": {
+            "type": "integer",
+            "example": 1
+          },
+          "keterangan": {
+            "type": "string"
+          }
         }
       },
       "LowonganItem": {
         "type": "object",
         "properties": {
-          "id": { "type": "integer" },
-          "judul_lowongan": { "type": "string" },
-          "jabatan": { "type": "string", "nullable": true },
-          "pendidikan": { "type": "string", "nullable": true },
-          "kabkota": { "type": "string", "nullable": true },
-          "nama_perusahaan": { "type": "string", "nullable": true },
-          "logo_perusahaan": { "type": "string" },
-          "lokasi_penempatan": { "type": "string", "nullable": true },
-          "tanggal_buka": { "type": "string", "nullable": true },
-          "tanggal_tutup": { "type": "string", "nullable": true },
-          "kisaran_gaji_mulai": { "type": "number", "nullable": true },
-          "kisaran_gaji_sampai": { "type": "number", "nullable": true },
-          "kebutuhan_pria": { "type": "integer", "nullable": true },
-          "kebutuhan_wanita": { "type": "integer", "nullable": true },
-          "deskripsi": { "type": "string", "nullable": true },
-          "is_lowongan_disabilitas": { "nullable": true },
-          "url_redirect": { "type": "string", "example": "https://etamkerja.kaltimprov.go.id/depan/lowongan-detail/xxx" }
+          "id": {
+            "type": "integer"
+          },
+          "judul_lowongan": {
+            "type": "string"
+          },
+          "jabatan": {
+            "type": "string",
+            "nullable": true
+          },
+          "pendidikan": {
+            "type": "string",
+            "nullable": true
+          },
+          "kabkota": {
+            "type": "string",
+            "nullable": true
+          },
+          "nama_perusahaan": {
+            "type": "string",
+            "nullable": true
+          },
+          "logo_perusahaan": {
+            "type": "string"
+          },
+          "lokasi_penempatan": {
+            "type": "string",
+            "nullable": true
+          },
+          "tanggal_buka": {
+            "type": "string",
+            "nullable": true
+          },
+          "tanggal_tutup": {
+            "type": "string",
+            "nullable": true
+          },
+          "kisaran_gaji_mulai": {
+            "type": "number",
+            "nullable": true
+          },
+          "kisaran_gaji_sampai": {
+            "type": "number",
+            "nullable": true
+          },
+          "kebutuhan_pria": {
+            "type": "integer",
+            "nullable": true
+          },
+          "kebutuhan_wanita": {
+            "type": "integer",
+            "nullable": true
+          },
+          "deskripsi": {
+            "type": "string",
+            "nullable": true
+          },
+          "is_lowongan_disabilitas": {
+            "nullable": true
+          },
+          "url_redirect": {
+            "type": "string",
+            "example": "https://etamkerja.kaltimprov.go.id/depan/lowongan-detail/xxx"
+          }
         }
       },
       "RegisterPencariRequest": {
         "type": "object",
         "required": [
-          "nik", "nama", "tempat_lahir", "tanggal_lahir", "jenis_kelamin",
-          "agama_id", "kabkota_id", "kecamatan_id", "alamat", "kodepos",
-          "pendidikan_id", "jurusan_id", "id_status_perkawinan",
-          "email", "password", "whatsapp"
+          "nik",
+          "nama",
+          "tempat_lahir",
+          "tanggal_lahir",
+          "jenis_kelamin",
+          "agama_id",
+          "kabkota_id",
+          "kecamatan_id",
+          "alamat",
+          "kodepos",
+          "pendidikan_id",
+          "jurusan_id",
+          "id_status_perkawinan",
+          "email",
+          "password",
+          "whatsapp"
         ],
         "properties": {
-          "nik": { "type": "string", "minLength": 16, "maxLength": 16, "example": "6472123456789012" },
-          "nama": { "type": "string", "example": "Budi Santoso" },
-          "tempat_lahir": { "type": "string", "example": "Samarinda" },
-          "tanggal_lahir": { "type": "string", "format": "date", "example": "1995-05-20" },
-          "jenis_kelamin": { "type": "string", "enum": ["L", "P"], "example": "L" },
-          "agama_id": { "type": "integer", "example": 1 },
-          "kabkota_id": { "type": "integer", "example": 6472 },
-          "kecamatan_id": { "type": "integer", "example": 6472031 },
-          "alamat": { "type": "string", "example": "Jl. Contoh No. 1" },
-          "kodepos": { "type": "string", "example": "75111" },
-          "pendidikan_id": { "type": "integer", "example": 8 },
-          "jurusan_id": { "type": "integer", "example": 6111 },
-          "tahun_lulus": { "type": "integer", "example": 2018 },
-          "id_status_perkawinan": { "type": "string", "example": "B", "description": "B=Belum Kawin, K=Kawin, J=Janda, D=Duda" },
-          "jabatan_harapan_id": { "type": "integer", "nullable": true },
-          "disabilitas": { "type": "string", "enum": ["0", "1"], "example": "0" },
-          "jenis_disabilitas": { "type": "string", "nullable": true },
-          "keterangan_disabilitas": { "type": "string", "nullable": true },
-          "email": { "type": "string", "format": "email", "example": "budi@example.com" },
-          "password": { "type": "string", "minLength": 6, "example": "secret123" },
-          "whatsapp": { "type": "string", "example": "081234567890" },
-          "medsos": { "type": "string", "nullable": true }
+          "nik": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 16,
+            "example": "6472123456789012"
+          },
+          "nama": {
+            "type": "string",
+            "example": "Budi Santoso"
+          },
+          "tempat_lahir": {
+            "type": "string",
+            "example": "Samarinda"
+          },
+          "tanggal_lahir": {
+            "type": "string",
+            "format": "date",
+            "example": "1995-05-20"
+          },
+          "jenis_kelamin": {
+            "type": "string",
+            "enum": [
+              "L",
+              "P"
+            ],
+            "example": "L"
+          },
+          "agama_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "kabkota_id": {
+            "type": "integer",
+            "example": 6472
+          },
+          "kecamatan_id": {
+            "type": "integer",
+            "example": 6472031
+          },
+          "alamat": {
+            "type": "string",
+            "example": "Jl. Contoh No. 1"
+          },
+          "kodepos": {
+            "type": "string",
+            "example": "75111"
+          },
+          "pendidikan_id": {
+            "type": "integer",
+            "example": 8
+          },
+          "jurusan_id": {
+            "type": "integer",
+            "example": 6111
+          },
+          "tahun_lulus": {
+            "type": "integer",
+            "example": 2018
+          },
+          "id_status_perkawinan": {
+            "type": "string",
+            "example": "B",
+            "description": "B=Belum Kawin, K=Kawin, J=Janda, D=Duda"
+          },
+          "jabatan_harapan_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "disabilitas": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ],
+            "example": "0"
+          },
+          "jenis_disabilitas": {
+            "type": "string",
+            "nullable": true
+          },
+          "keterangan_disabilitas": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "budi@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6,
+            "example": "secret123"
+          },
+          "whatsapp": {
+            "type": "string",
+            "example": "081234567890"
+          },
+          "medsos": {
+            "type": "string",
+            "nullable": true
+          }
         }
       },
       "Ak1Item": {
         "type": "object",
         "properties": {
-          "id": { "type": "integer" },
-          "id_user": { "type": "integer" },
-          "tanggal_cetak": { "type": "string" },
-          "berlaku_hingga": { "type": "string" },
-          "status_cetak": { "type": "string", "example": "1" },
-          "unik_kode": { "type": "string" },
-          "qr": { "type": "string", "nullable": true },
-          "id_integration": { "type": "integer", "nullable": true }
+          "id": {
+            "type": "integer"
+          },
+          "id_user": {
+            "type": "integer"
+          },
+          "tanggal_cetak": {
+            "type": "string"
+          },
+          "berlaku_hingga": {
+            "type": "string"
+          },
+          "status_cetak": {
+            "type": "string",
+            "example": "1"
+          },
+          "unik_kode": {
+            "type": "string"
+          },
+          "qr": {
+            "type": "string",
+            "nullable": true
+          },
+          "id_integration": {
+            "type": "integer",
+            "nullable": true
+          }
         }
       },
       "MasterItem": {
         "type": "object",
         "properties": {
           "id": {},
-          "name": { "type": "string" }
+          "name": {
+            "type": "string"
+          }
         }
       },
       "PaginationMeta": {
         "type": "object",
         "properties": {
-          "current_page": { "type": "integer" },
-          "per_page": { "type": "integer" },
-          "total": { "type": "integer" },
-          "last_page": { "type": "integer" }
+          "current_page": {
+            "type": "integer"
+          },
+          "per_page": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "last_page": {
+            "type": "integer"
+          }
+        }
+      },
+      "RegisterPerusahaanRequest": {
+        "type": "object",
+        "required": [
+          "nama_perusahaan",
+          "nib",
+          "sektor_id",
+          "kabkota_id",
+          "kecamatan_id",
+          "alamat",
+          "kodepos",
+          "telpon",
+          "jabatan_pic",
+          "email",
+          "password",
+          "whatsapp"
+        ],
+        "properties": {
+          "nama_perusahaan": {
+            "type": "string",
+            "example": "PT Contoh Sejahtera"
+          },
+          "nib": {
+            "type": "string",
+            "example": "1234567890123"
+          },
+          "sektor_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "kabkota_id": {
+            "type": "integer",
+            "example": 6472
+          },
+          "kecamatan_id": {
+            "type": "integer",
+            "example": 6472031
+          },
+          "alamat": {
+            "type": "string",
+            "example": "Jl. Industri No. 10"
+          },
+          "kodepos": {
+            "type": "string",
+            "example": "75111"
+          },
+          "telpon": {
+            "type": "string",
+            "example": "0541738000"
+          },
+          "jabatan_pic": {
+            "type": "string",
+            "example": "HRD"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "hrd@contoh.co.id"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6,
+            "example": "secret123"
+          },
+          "whatsapp": {
+            "type": "string",
+            "example": "081234567890"
+          },
+          "website": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://contoh.co.id"
+          },
+          "deskripsi": {
+            "type": "string",
+            "nullable": true
+          },
+          "jenis_perusahaan": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "example": 0,
+            "description": "0=dalam negeri, 1=luar negeri"
+          },
+          "nomor_sip3mi": {
+            "type": "string",
+            "nullable": true
+          },
+          "luar_negri": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "example": 0
+          }
+        }
+      },
+      "CreateLowonganRequest": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "judul_lowongan",
+          "jabatan_id",
+          "sektor_id",
+          "tanggal_start",
+          "tanggal_end",
+          "kabkota_id",
+          "lokasi_penempatan_text",
+          "kisaran_gaji",
+          "jumlah_pria",
+          "jumlah_wanita",
+          "deskripsi",
+          "pendidikan_id",
+          "marital_id",
+          "jurusan_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "example": 101,
+            "description": "user_id perusahaan hasil register"
+          },
+          "judul_lowongan": {
+            "type": "string",
+            "example": "Staff Administrasi"
+          },
+          "jabatan_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "sektor_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "tanggal_start": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-01"
+          },
+          "tanggal_end": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-31"
+          },
+          "kabkota_id": {
+            "type": "integer",
+            "example": 6472
+          },
+          "lokasi_penempatan_text": {
+            "type": "string",
+            "example": "Samarinda"
+          },
+          "kisaran_gaji": {
+            "type": "integer",
+            "example": 3500000
+          },
+          "kisaran_gaji_akhir": {
+            "type": "integer",
+            "nullable": true,
+            "example": 4500000
+          },
+          "jumlah_pria": {
+            "type": "integer",
+            "example": 2
+          },
+          "jumlah_wanita": {
+            "type": "integer",
+            "example": 2
+          },
+          "deskripsi": {
+            "type": "string",
+            "example": "Bertanggung jawab administrasi umum"
+          },
+          "pendidikan_id": {
+            "type": "integer",
+            "example": 8
+          },
+          "jurusan_id": {
+            "type": "integer",
+            "example": 1
+          },
+          "marital_id": {
+            "type": "string",
+            "example": "B",
+            "description": "Kode marital dari master status-perkawinan"
+          },
+          "tipe_lowongan": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "example": 0
+          },
+          "is_lowongan_disabilitas": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "example": 0
+          },
+          "lingkup_lowongan": {
+            "type": "integer",
+            "enum": [
+              0,
+              1,
+              2
+            ],
+            "example": 0,
+            "description": "0=kabkota,1=provinsi,2=nasional"
+          },
+          "status_id": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "example": 0,
+            "description": "0=menunggu ACC, 1=aktif"
+          }
+        }
+      },
+      "LamaranItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "lowongan_id": {
+            "type": "integer"
+          },
+          "judul_lowongan": {
+            "type": "string",
+            "nullable": true
+          },
+          "pencari_user_id": {
+            "type": "integer"
+          },
+          "pencari_nama": {
+            "type": "string",
+            "nullable": true
+          },
+          "pencari_nik": {
+            "type": "string",
+            "nullable": true
+          },
+          "pencari_email": {
+            "type": "string",
+            "nullable": true
+          },
+          "pencari_whatsapp": {
+            "type": "string",
+            "nullable": true
+          },
+          "progres_id": {
+            "type": "integer",
+            "example": 4
+          },
+          "progres_nama": {
+            "type": "string",
+            "example": "Belum Ditanggapi"
+          },
+          "keterangan": {
+            "type": "string",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "UpdateLamaranStatusRequest": {
+        "type": "object",
+        "required": [
+          "progres_id"
+        ],
+        "properties": {
+          "progres_id": {
+            "type": "integer",
+            "enum": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "example": 1,
+            "description": "1=Diperiksa,2=Panggilan,3=Diterima,4=Belum Ditanggapi,5=Tidak Sesuai Kriteria"
+          },
+          "keterangan": {
+            "type": "string",
+            "nullable": true,
+            "example": "Silakan datang wawancara Senin"
+          }
         }
       }
     }
@@ -143,7 +670,9 @@
   "paths": {
     "/auth/token": {
       "post": {
-        "tags": ["0. Auth"],
+        "tags": [
+          "0. Auth"
+        ],
         "summary": "Get access token & refresh token",
         "operationId": "getToken",
         "requestBody": {
@@ -152,9 +681,15 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["client_id", "x-api-key"],
+                "required": [
+                  "client_id",
+                  "x-api-key"
+                ],
                 "properties": {
-                  "client_id": { "type": "string", "example": "b7b53989-cfaa-4a10-8300-b4fd9fb1590c" },
+                  "client_id": {
+                    "type": "string",
+                    "example": "b7b53989-cfaa-4a10-8300-b4fd9fb1590c"
+                  },
                   "x-api-key": {
                     "type": "string",
                     "description": "Nilai X-API-Key dari menu User Integrasi (kolom api_key di database)",
@@ -166,10 +701,17 @@
             "application/x-www-form-urlencoded": {
               "schema": {
                 "type": "object",
-                "required": ["client_id", "x-api-key"],
+                "required": [
+                  "client_id",
+                  "x-api-key"
+                ],
                 "properties": {
-                  "client_id": { "type": "string" },
-                  "x-api-key": { "type": "string" }
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "x-api-key": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -182,11 +724,15 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/ApiResponse" },
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    },
                     {
                       "type": "object",
                       "properties": {
-                        "data": { "$ref": "#/components/schemas/TokenData" }
+                        "data": {
+                          "$ref": "#/components/schemas/TokenData"
+                        }
                       }
                     }
                   ]
@@ -194,14 +740,20 @@
               }
             }
           },
-          "401": { "description": "client_id / api_key salah" },
-          "422": { "description": "Validasi gagal" }
+          "401": {
+            "description": "client_id / api_key salah"
+          },
+          "422": {
+            "description": "Validasi gagal"
+          }
         }
       }
     },
     "/auth/refresh": {
       "post": {
-        "tags": ["0. Auth"],
+        "tags": [
+          "0. Auth"
+        ],
         "summary": "Refresh access token",
         "operationId": "refreshToken",
         "requestBody": {
@@ -210,11 +762,22 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["client_id", "x-api-key", "refresh_token"],
+                "required": [
+                  "client_id",
+                  "x-api-key",
+                  "refresh_token"
+                ],
                 "properties": {
-                  "client_id": { "type": "string" },
-                  "x-api-key": { "type": "string", "description": "Nilai X-API-Key dari menu User Integrasi" },
-                  "refresh_token": { "type": "string" }
+                  "client_id": {
+                    "type": "string"
+                  },
+                  "x-api-key": {
+                    "type": "string",
+                    "description": "Nilai X-API-Key dari menu User Integrasi"
+                  },
+                  "refresh_token": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -227,11 +790,15 @@
               "application/json": {
                 "schema": {
                   "allOf": [
-                    { "$ref": "#/components/schemas/ApiResponse" },
+                    {
+                      "$ref": "#/components/schemas/ApiResponse"
+                    },
                     {
                       "type": "object",
                       "properties": {
-                        "data": { "$ref": "#/components/schemas/TokenData" }
+                        "data": {
+                          "$ref": "#/components/schemas/TokenData"
+                        }
                       }
                     }
                   ]
@@ -239,20 +806,27 @@
               }
             }
           },
-          "401": { "description": "Refresh token tidak valid" }
+          "401": {
+            "description": "Refresh token tidak valid"
+          }
         }
       }
     },
     "/lowongan/publik": {
       "get": {
-        "tags": ["1. Lowongan Publik"],
+        "tags": [
+          "1. Lowongan Publik"
+        ],
         "summary": "Daftar lowongan publik (maks 10)",
         "operationId": "lowonganPublik",
         "parameters": [
           {
             "name": "kabkota_id",
             "in": "query",
-            "schema": { "type": "integer", "example": 6472 },
+            "schema": {
+              "type": "integer",
+              "example": 6472
+            },
             "description": "Filter kab/kota (opsional)"
           }
         ],
@@ -264,11 +838,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": { "type": "boolean" },
-                    "message": { "type": "string" },
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
                     "data": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/LowonganItem" }
+                      "items": {
+                        "$ref": "#/components/schemas/LowonganItem"
+                      }
                     }
                   }
                 }
@@ -280,15 +860,48 @@
     },
     "/lowongan/internal": {
       "get": {
-        "tags": ["2. Lowongan Internal"],
+        "tags": [
+          "2. Lowongan Internal"
+        ],
         "summary": "Daftar lowongan internal (pagination)",
         "operationId": "lowonganInternal",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
-          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 10, "maximum": 50 } },
-          { "name": "kabkota_id", "in": "query", "schema": { "type": "integer" } },
-          { "name": "judul", "in": "query", "schema": { "type": "string" } }
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 50
+            }
+          },
+          {
+            "name": "kabkota_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "judul",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -298,100 +911,215 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": { "type": "boolean" },
-                    "message": { "type": "string" },
-                    "id_integration": { "type": "integer" },
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "id_integration": {
+                      "type": "integer"
+                    },
                     "data": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/LowonganItem" }
+                      "items": {
+                        "$ref": "#/components/schemas/LowonganItem"
+                      }
                     },
-                    "meta": { "$ref": "#/components/schemas/PaginationMeta" }
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
                   }
                 }
               }
             }
           },
-          "401": { "description": "Unauthorized" }
+          "401": {
+            "description": "Unauthorized"
+          }
         }
       }
     },
     "/pencari/register": {
       "post": {
-        "tags": ["3. Register Pencari"],
+        "tags": [
+          "3. Register Pencari"
+        ],
         "summary": "Register pencari kerja",
         "operationId": "registerPencari",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/RegisterPencariRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPencariRequest"
+              }
             }
           }
         },
         "responses": {
-          "201": { "description": "Berhasil register" },
-          "409": { "description": "NIK / email / WhatsApp sudah terdaftar" },
-          "422": { "description": "Validasi gagal" },
-          "401": { "description": "Unauthorized" }
+          "201": {
+            "description": "Berhasil register"
+          },
+          "409": {
+            "description": "NIK / email / WhatsApp sudah terdaftar"
+          },
+          "422": {
+            "description": "Validasi gagal"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
         }
       }
     },
     "/pencari/search": {
       "get": {
-        "tags": ["4. Pencarian Pencari"],
+        "tags": [
+          "4. Pencarian Pencari"
+        ],
         "summary": "Cari pencari kerja (GET)",
         "operationId": "searchPencariGet",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "id", "in": "query", "schema": { "type": "integer" }, "description": "ID users_pencari" },
-          { "name": "email", "in": "query", "schema": { "type": "string", "format": "email" } },
-          { "name": "nik", "in": "query", "schema": { "type": "string" } }
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "ID users_pencari"
+          },
+          {
+            "name": "email",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "email"
+            }
+          },
+          {
+            "name": "nik",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "Ditemukan" },
-          "404": { "description": "Tidak ditemukan" },
-          "422": { "description": "Minimal isi salah satu: id, email, nik" },
-          "401": { "description": "Unauthorized" }
+          "200": {
+            "description": "Ditemukan"
+          },
+          "404": {
+            "description": "Tidak ditemukan"
+          },
+          "422": {
+            "description": "Minimal isi salah satu: id, email, nik"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
         }
       },
       "post": {
-        "tags": ["4. Pencarian Pencari"],
+        "tags": [
+          "4. Pencarian Pencari"
+        ],
         "summary": "Cari pencari kerja (POST)",
         "operationId": "searchPencariPost",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
-                  "id": { "type": "integer" },
-                  "email": { "type": "string", "format": "email" },
-                  "nik": { "type": "string" }
+                  "id": {
+                    "type": "integer"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "nik": {
+                    "type": "string"
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": { "description": "Ditemukan" },
-          "404": { "description": "Tidak ditemukan" },
-          "401": { "description": "Unauthorized" }
+          "200": {
+            "description": "Ditemukan"
+          },
+          "404": {
+            "description": "Tidak ditemukan"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
         }
       }
     },
     "/ak1": {
       "get": {
-        "tags": ["5. AK1"],
+        "tags": [
+          "5. AK1"
+        ],
         "summary": "List AK1",
         "operationId": "ak1Index",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
-          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 10 } },
-          { "name": "mine_only", "in": "query", "schema": { "type": "boolean", "default": true }, "description": "Filter by id_integration dari token" },
-          { "name": "id_user", "in": "query", "schema": { "type": "integer" } }
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 1
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10
+            }
+          },
+          {
+            "name": "mine_only",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": true
+            },
+            "description": "Filter by id_integration dari token"
+          },
+          {
+            "name": "id_user",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
         ],
         "responses": {
           "200": {
@@ -401,14 +1129,24 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": { "type": "boolean" },
-                    "message": { "type": "string" },
-                    "id_integration": { "type": "integer" },
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "id_integration": {
+                      "type": "integer"
+                    },
                     "data": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/Ak1Item" }
+                      "items": {
+                        "$ref": "#/components/schemas/Ak1Item"
+                      }
                     },
-                    "meta": { "$ref": "#/components/schemas/PaginationMeta" }
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
                   }
                 }
               }
@@ -417,10 +1155,16 @@
         }
       },
       "post": {
-        "tags": ["5. AK1"],
+        "tags": [
+          "5. AK1"
+        ],
         "summary": "Tambah AK1",
         "operationId": "ak1Store",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -428,8 +1172,14 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "id_pencari": { "type": "integer", "example": 41 },
-                  "nik": { "type": "string", "example": "6472123456789012" }
+                  "id_pencari": {
+                    "type": "integer",
+                    "example": 41
+                  },
+                  "nik": {
+                    "type": "string",
+                    "example": "6472123456789012"
+                  }
                 },
                 "description": "Wajib salah satu: id_pencari atau nik"
               }
@@ -437,35 +1187,68 @@
           }
         },
         "responses": {
-          "201": { "description": "AK1 dibuat" },
-          "200": { "description": "AK1 masih berlaku (existing)" },
-          "404": { "description": "Pencari tidak ditemukan" },
-          "401": { "description": "Unauthorized" }
+          "201": {
+            "description": "AK1 dibuat"
+          },
+          "200": {
+            "description": "AK1 masih berlaku (existing)"
+          },
+          "404": {
+            "description": "Pencari tidak ditemukan"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
         }
       }
     },
     "/ak1/{id}": {
       "get": {
-        "tags": ["5. AK1"],
+        "tags": [
+          "5. AK1"
+        ],
         "summary": "Detail AK1",
         "operationId": "ak1Show",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
         ],
         "responses": {
-          "200": { "description": "OK" },
-          "404": { "description": "Tidak ditemukan" },
-          "401": { "description": "Unauthorized" }
+          "200": {
+            "description": "OK"
+          },
+          "404": {
+            "description": "Tidak ditemukan"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
         }
       }
     },
     "/master/jenis-kelamin": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Jenis kelamin",
         "operationId": "masterJenisKelamin",
-        "security": [{ "BearerAuth": [] }],
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -474,11 +1257,17 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "status": { "type": "boolean" },
-                    "message": { "type": "string" },
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
                     "data": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/MasterItem" }
+                      "items": {
+                        "$ref": "#/components/schemas/MasterItem"
+                      }
                     }
                   }
                 }
@@ -490,90 +1279,517 @@
     },
     "/master/agama": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Agama",
         "operationId": "masterAgama",
-        "security": [{ "BearerAuth": [] }],
-        "responses": { "200": { "description": "OK" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/kabkota": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Kabupaten/Kota Kaltim",
         "operationId": "masterKabkota",
-        "security": [{ "BearerAuth": [] }],
-        "responses": { "200": { "description": "OK" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/kecamatan": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Kecamatan",
         "operationId": "masterKecamatan",
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
-          { "name": "kabkota_id", "in": "query", "schema": { "type": "integer", "example": 6472 } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
         ],
-        "responses": { "200": { "description": "OK" } }
+        "parameters": [
+          {
+            "name": "kabkota_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 6472
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/pendidikan": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Pendidikan",
         "operationId": "masterPendidikan",
-        "security": [{ "BearerAuth": [] }],
-        "responses": { "200": { "description": "OK" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/jurusan": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Jurusan",
         "operationId": "masterJurusan",
-        "security": [{ "BearerAuth": [] }],
-        "parameters": [
-          { "name": "pendidikan_id", "in": "query", "schema": { "type": "integer", "example": 8 } },
-          { "name": "id_pendidikan", "in": "query", "schema": { "type": "integer" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
         ],
-        "responses": { "200": { "description": "OK" } }
+        "parameters": [
+          {
+            "name": "pendidikan_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "example": 8
+            }
+          },
+          {
+            "name": "id_pendidikan",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/status-perkawinan": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Status perkawinan",
         "operationId": "masterStatusPerkawinan",
-        "security": [{ "BearerAuth": [] }],
-        "responses": { "200": { "description": "OK" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/disabilitas": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Status disabilitas (Ya/Tidak)",
         "operationId": "masterDisabilitas",
-        "security": [{ "BearerAuth": [] }],
-        "responses": { "200": { "description": "OK" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/jenis-disabilitas": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Jenis disabilitas",
         "operationId": "masterJenisDisabilitas",
-        "security": [{ "BearerAuth": [] }],
-        "responses": { "200": { "description": "OK" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     },
     "/master/jabatan-harapan": {
       "get": {
-        "tags": ["6. Master Data"],
+        "tags": [
+          "6. Master Data"
+        ],
         "summary": "Jabatan harapan",
         "operationId": "masterJabatanHarapan",
-        "security": [{ "BearerAuth": [] }],
-        "responses": { "200": { "description": "OK" } }
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/perusahaan/register": {
+      "post": {
+        "tags": [
+          "7. Register Perusahaan"
+        ],
+        "summary": "Register perusahaan / pemberi kerja",
+        "operationId": "perusahaanRegister",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterPerusahaanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Berhasil register"
+          },
+          "409": {
+            "description": "Email / WhatsApp / NIB sudah terdaftar"
+          },
+          "422": {
+            "description": "Validasi gagal"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/lowongan": {
+      "post": {
+        "tags": [
+          "8. Input Lowongan"
+        ],
+        "summary": "Input lowongan perusahaan",
+        "operationId": "lowonganStore",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLowonganRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Lowongan dibuat"
+          },
+          "404": {
+            "description": "Perusahaan tidak ditemukan untuk integrasi ini"
+          },
+          "422": {
+            "description": "Validasi gagal"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/lamaran": {
+      "get": {
+        "tags": [
+          "9. Lamaran"
+        ],
+        "summary": "List lamaran milik perusahaan integrasi",
+        "operationId": "lamaranIndex",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "user_id perusahaan (wajib jika lowongan_id kosong)"
+          },
+          {
+            "name": "lowongan_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Filter satu lowongan"
+          },
+          {
+            "name": "progres_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ]
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "id_integration": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LamaranItem"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PaginationMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "422": {
+            "description": "Validasi gagal"
+          }
+        }
+      }
+    },
+    "/lamaran/{id}/status": {
+      "put": {
+        "tags": [
+          "9. Lamaran"
+        ],
+        "summary": "Update status lamaran",
+        "operationId": "lamaranUpdateStatus",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLamaranStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status diperbarui"
+          },
+          "404": {
+            "description": "Lamaran tidak ditemukan / tidak berhak"
+          },
+          "422": {
+            "description": "Validasi gagal"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "9. Lamaran"
+        ],
+        "summary": "Update status lamaran (PATCH)",
+        "operationId": "lamaranUpdateStatusPatch",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLamaranStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status diperbarui"
+          },
+          "404": {
+            "description": "Lamaran tidak ditemukan / tidak berhak"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        }
+      }
+    },
+    "/master/jabatan": {
+      "get": {
+        "tags": [
+          "6. Master Data"
+        ],
+        "summary": "Jabatan (untuk input lowongan)",
+        "operationId": "masterJabatan",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/master/sektor": {
+      "get": {
+        "tags": [
+          "6. Master Data"
+        ],
+        "summary": "Sektor usaha",
+        "operationId": "masterSektor",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/master/progres-lamaran": {
+      "get": {
+        "tags": [
+          "6. Master Data"
+        ],
+        "summary": "Progres status lamaran",
+        "operationId": "masterProgresLamaran",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
       }
     }
   }

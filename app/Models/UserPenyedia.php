@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Spatie\Permission\Models\Role;
 
 class UserPenyedia extends Model
 {
@@ -35,6 +34,7 @@ class UserPenyedia extends Model
         'foto',
         'shared_by_id',
         'posted_by',
+        'id_integration',
         'created_at',
         'updated_at',
         'deleted_at',

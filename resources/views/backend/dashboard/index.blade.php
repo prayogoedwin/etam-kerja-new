@@ -26,11 +26,10 @@
                 <!-- [ breadcrumb ] end -->
                 <!-- [ Main Content ] start -->
                 <div class="row">
-                    @include('backend.dashboard._sample-suket-preview')
-
                     <div class="col-lg-12 col-md-12">
                         <!-- page statustic card start -->
                         <div class="row">
+                            @include('backend.dashboard._layanan-stats-cards')
 
                             <div class="col-sm-4">
                                 <div class="card">
