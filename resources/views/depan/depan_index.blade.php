@@ -281,7 +281,8 @@
 
             <div class="col-lg-5 offset-lg-1 mt-120 mt-md-50 mt-xs-30">
                 <div class="faq-thumb">
-                    <img src="{{ asset('assets') }}/etam_fe/img/illustration/6.png" alt="Image Not Found">
+                    {{-- <img src="{{ asset('assets') }}/etam_fe/img/illustration/6.png" alt="Image Not Found"> --}}
+                    <img src="{{ asset('assets') }}/etam_fe/img/illustration/6.jpeg" alt="Image Not Found">
                 </div>
             </div>
 

@@ -53,7 +53,7 @@
                                             <th>Tanggal</th>
                                             <th>Verifikasi<br>Berkas</th>
                                             <th>Verifikasi<br>Konsep PP</th>
-                                            <th>Verifikasi<br>Kabid</th>
+                                            {{-- <th>Verifikasi<br>Kabid</th> --}}
                                             <th>Options</th>
                                         </thead>
 

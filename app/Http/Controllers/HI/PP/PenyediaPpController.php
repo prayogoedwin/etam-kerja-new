@@ -60,14 +60,14 @@ class PenyediaPpController extends Controller
                     }
                     return $this->labelVerifikasi($data->verifikasi_kasi);
                 })
-                ->addColumn('status_kabid', function ($data) {
-                    if ($data->verifikasi_kabid !== null && (int) $data->verifikasi_kabid === 2) {
-                        return '<span class="badge bg-warning">Dikembalikan ke Kasi</span>';
-                    }
-                    return $data->verifikasi_kabid === null
-                        ? '<span class="badge bg-light text-dark">Ajuan lama</span>'
-                        : $this->labelVerifikasi($data->verifikasi_kabid);
-                })
+                // ->addColumn('status_kabid', function ($data) {
+                //     if ($data->verifikasi_kabid !== null && (int) $data->verifikasi_kabid === 2) {
+                //         return '<span class="badge bg-warning">Dikembalikan ke Kasi</span>';
+                //     }
+                //     return $data->verifikasi_kabid === null
+                //         ? '<span class="badge bg-light text-dark">Ajuan lama</span>'
+                //         : $this->labelVerifikasi($data->verifikasi_kabid);
+                // })
                 ->addColumn('options', function ($data) {
 
                     // <button class="btn btn-primary btn-sm" onclick="showEditModal(' . $data->id . ')">Edit</button>
