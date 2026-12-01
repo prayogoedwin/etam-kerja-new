@@ -14,7 +14,9 @@ class SiteMaintenanceBerandaTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Sedang dalam pemeliharaan')
-            ->assertSee(route('login'), false);
+            ->assertDontSee('Ke halaman Login')
+            ->assertDontSee('Beranda')
+            ->assertDontSee('Daftar Sekarang');
 
         $this->get(route('login'))->assertOk();
     }
