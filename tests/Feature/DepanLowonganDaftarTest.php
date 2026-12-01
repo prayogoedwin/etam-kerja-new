@@ -36,6 +36,19 @@ class DepanLowonganDaftarTest extends TestCase
             ->assertSee('/daftar', false);
     }
 
+    public function test_beranda_kartu_lowongan_mengarah_ke_detail(): void
+    {
+        config(['app.site_maintenance' => false]);
+        $lowongan = $this->makeLowongan();
+
+        $response = $this->get('/');
+        $response->assertOk()
+            ->assertSee('Sales Promotor Team')
+            ->assertSee('Lihat Detail')
+            ->assertSee('loker-card-link', false)
+            ->assertSee('/depan/lowongan-detail/', false);
+    }
+
     public function test_tombol_daftar_guest_diarahkan_ke_login(): void
     {
         $lowongan = $this->makeLowongan();

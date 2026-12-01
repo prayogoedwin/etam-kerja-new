@@ -12214,6 +12214,10 @@ ul.list-regular li::after {
 	background: #111339;
 }
 
+.consua-preloader.loaded {
+	pointer-events: none;
+}
+
 .consua-preloader.loaded .animation-preloader {
 	opacity: 0;
 	-webkit-transition: 0.3s ease-out;

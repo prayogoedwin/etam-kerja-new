@@ -62,35 +62,28 @@
                         @if ($lowonganDisetujui15->count())
                             @foreach ($lowonganDisetujui15 as $lindex => $lokerTerbaru)
                                 <div class="swiper-slide">
-                                    <div class="loker-card-modern">
-                                        <div class="loker-logo-wrapper">
-                                            {{-- <img src="{{ asset('assets') }}/etam_fe/images/default/logo-perusahaan.png" 
-                                                 alt="Logo"> --}}
+                                    @php
+                                        $detailUrl = route('lowongan.show', ['id' => encode_url($lokerTerbaru->id)]);
+                                    @endphp
+                                    <a href="{{ $detailUrl }}" class="loker-card-link" style="color: inherit; text-decoration: none; display: block; height: 100%;">
+                                        <div class="loker-card-modern">
+                                            <div class="loker-logo-wrapper">
+                                                <img src="{{ asset('assets/' . ($lokerTerbaru->postedBy->penyedia->name ?? '')) }}"
+                                                    alt="Logo"
+                                                    onerror="this.onerror=null; this.src='{{ asset('assets/etam_fe/images/default/logo-perusahaan.png') }}'">
+                                            </div>
 
-                                            <img src="{{ asset('assets/' . $lokerTerbaru->postedBy->penyedia->name) }}" 
-                                            alt="Logo"
-                                            onerror="this.onerror=null; this.src='{{ asset('assets/etam_fe/images/default/logo-perusahaan.png') }}'">
-
-                                                  
-                                        </div>
-                                        
-                                        <h3 class="loker-title-modern">
-                                            <a href="#" style="color: inherit; text-decoration: none;">
+                                            <h3 class="loker-title-modern">
                                                 {{ $lokerTerbaru->judul_lowongan }}
-                                            </a>
-                                        </h3>
-                                        
-                                        <span class="loker-company-modern">
-                                            {{-- {{ $lokerTerbaru->postedBy->name }} --}}
-                                            {{ $lokerTerbaru->postedBy->penyedia->name ?? $lokerTerbaru->postedBy->name }}
-                                        </span>
-                                        
-                                        {{-- <p class="loker-desc-modern">
-                                            {{ \Illuminate\Support\Str::limit($lokerTerbaru->deskripsi, 120, '...') }}
-                                        </p> --}}
-                                        
-                                        <span class="loker-badge">Lihat Detail</span>
-                                    </div>
+                                            </h3>
+
+                                            <span class="loker-company-modern">
+                                                {{ $lokerTerbaru->postedBy->penyedia->name ?? $lokerTerbaru->postedBy->name }}
+                                            </span>
+
+                                            <span class="loker-badge">Lihat Detail</span>
+                                        </div>
+                                    </a>
                                 </div>
                             @endforeach
                         @else

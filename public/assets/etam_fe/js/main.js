@@ -546,12 +546,10 @@
 	function loader() {
 		$(window).on('load', function() {
 			$('#consua-preloader').addClass('loaded');
-			$("#loading").fadeOut(5000);
-			// Una vez haya terminado el preloader aparezca el scroll
+			$("#loading").fadeOut(300);
 
 			if ($('#consua-preloader').hasClass('loaded')) {
-				// Es para que una vez que se haya ido el preloader se elimine toda la seccion preloader
-				$('#preloader').delay(5000).queue(function() {
+				$('#preloader').delay(800).queue(function() {
 					$(this).remove();
 				});
 			}
