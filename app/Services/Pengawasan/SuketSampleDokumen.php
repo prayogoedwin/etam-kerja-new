@@ -19,7 +19,7 @@ class SuketSampleDokumen
     {
         $suket = new EtamPjk3Suket([
             'id' => 0,
-            'nomor_suket' => '01.001/SUKET-K3/2026',
+            'nomor_suket' => 'LIS/001/Listrik',
             'status' => EtamPjk3Suket::STATUS_DRAFT,
             'is_layak' => 1,
             'nama_alat' => 'Bejana Tekan',

@@ -22,6 +22,8 @@ class EtamPjk3SuketRiwayat extends Model
 
     public const AKSI_DISPOSISI = 'disposisi';
 
+    public const AKSI_GANTI_PENGAWAS = 'ganti_pengawas';
+
     public const AKSI_ANALISIS = 'analisis';
 
     public const AKSI_TTE_PENGAWAS = 'tte_pengawas';
@@ -39,6 +41,7 @@ class EtamPjk3SuketRiwayat extends Model
         return [
             self::AKSI_DIAJUKAN => 'Pengajuan masuk',
             self::AKSI_DISPOSISI => 'Disposisi ke pengawas',
+            self::AKSI_GANTI_PENGAWAS => 'Ganti pengawas',
             self::AKSI_ANALISIS => 'LHA diisi pengawas',
             self::AKSI_TTE_PENGAWAS => 'TTE pengawas selesai',
             self::AKSI_AJUKAN_KASI => 'Diajukan ke Kasi',

@@ -186,8 +186,10 @@ class Pjk3SuketTest extends TestCase
         ]);
         $this->assertSame(1, EtamTte::query()->where('id_refrensi', $suket->id)->where('kode_dokumen', EtamPjk3Suket::TTE_DOK_LHPP)->count());
         $this->assertSame(1, EtamTte::query()->where('id_refrensi', $suket->id)->where('kode_dokumen', EtamPjk3Suket::kodeDokumenSuket((int) $alat->id))->count());
+        $ketNomor = trim((string) ($kategori->keterangan ?: $kategori->nama ?: 'SUKET-K3'));
+        $ketNomor = preg_replace('/[\/\\\\]+/', '-', $ketNomor) ?: 'SUKET-K3';
         $this->assertMatchesRegularExpression(
-            '/^'.preg_quote((string) $kategori->kode, '/').'\.\d{3}\/SUKET-K3\/'.now()->year.'$/',
+            '/^'.preg_quote((string) $kategori->kode, '/').'\/\d{3}\/'.preg_quote($ketNomor, '/').'$/',
             (string) $suket->nomor_suket
         );
 
@@ -572,6 +574,80 @@ class Pjk3SuketTest extends TestCase
             ->assertSee('DRAFT')
             ->assertSee('SURAT KETERANGAN')
             ->assertSee('TIDAK MEMENUHI');
+    }
+
+    public function test_kasi_bisa_ganti_pengawas_dan_status_kembali_ke_disposisi(): void
+    {
+        $pjk3 = $this->makePjk3User();
+        $uji = $this->makePenyediaUser('PT Ganti Pengawas');
+        $kategori = $this->kategori();
+        $pengawasLama = $this->makeUser('petugas-bidang', ['kode_struktur' => '21', 'name' => 'Pengawas Lama']);
+        $pengawasBaru = $this->makeUser('petugas-bidang', ['kode_struktur' => '21', 'name' => 'Pengawas Baru']);
+        $kasi = $this->makeUser('kepala-seksi', ['kode_struktur' => '21']);
+
+        $kode = $this->buatKode($uji);
+        $this->actingAs($pjk3)
+            ->postJson(route('pengawasan.suket.penyedia.pengajuan.store'), $this->payload($kode->kode, $kategori->id))
+            ->assertOk();
+
+        $suket = EtamPjk3Suket::query()->where('pjk3_penyedia_id', $pjk3->id)->first();
+        $this->assertNotNull($suket);
+
+        $this->actingAs($kasi)
+            ->postJson(route('pengawasan.suket.admin.disposisi', $suket->id), [
+                'pengawas_id' => $pengawasLama->id,
+                'catatan_disposisi' => 'Disposisi awal',
+            ])
+            ->assertOk();
+
+        $this->actingAs($pengawasLama)
+            ->postJson(route('pengawasan.suket.admin.analisis', $suket->id), $this->payloadAnalisis())
+            ->assertOk();
+
+        $suket->refresh();
+        $this->assertSame(EtamPjk3Suket::STATUS_DRAFT, (int) $suket->status);
+        $this->assertSame($pengawasLama->id, (int) $suket->pengawas_id);
+        $this->assertGreaterThanOrEqual(
+            1,
+            EtamTte::query()->where('id_refrensi', $suket->id)->where('status', EtamTte::STATUS_MENUNGGU)->count()
+        );
+
+        $this->actingAs($kasi)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('Ganti Pengawas')
+            ->assertSee('Pengawas Lama');
+
+        $this->actingAs($kasi)
+            ->postJson(route('pengawasan.suket.admin.disposisi', $suket->id), [
+                'pengawas_id' => $pengawasBaru->id,
+                'catatan_disposisi' => 'Salah pilih, diganti',
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $suket->refresh();
+        $this->assertSame(EtamPjk3Suket::STATUS_DISPO, (int) $suket->status);
+        $this->assertSame($pengawasBaru->id, (int) $suket->pengawas_id);
+        $this->assertNull($suket->ttd_pengawas_at);
+        $this->assertSame(
+            0,
+            EtamTte::query()->where('id_refrensi', $suket->id)->where('status', EtamTte::STATUS_MENUNGGU)->count()
+        );
+        $this->assertDatabaseHas('etam_pjk3_suket_riwayat', [
+            'suket_id' => $suket->id,
+            'aksi' => EtamPjk3SuketRiwayat::AKSI_DISPOSISI,
+        ]);
+        $this->assertDatabaseHas('etam_pjk3_suket_riwayat', [
+            'suket_id' => $suket->id,
+            'aksi' => EtamPjk3SuketRiwayat::AKSI_GANTI_PENGAWAS,
+            'ke_status' => EtamPjk3Suket::STATUS_DISPO,
+        ]);
+
+        $this->actingAs($pengawasBaru)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('LHA (Laporan Hasil Analisa)');
     }
 
     public function test_admin_bidang_lain_cannot_access_suket(): void

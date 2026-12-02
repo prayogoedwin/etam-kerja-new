@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Pengawasan\SuketDokumenTteService;
 use App\Services\Pengawasan\SuketRiwayatService;
 use App\Services\Tte\Handlers\SuketK3Handler;
+use App\Services\Tte\TteQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -174,6 +175,9 @@ class AdminSuketController extends Controller
             'dokumenKeys' => EtamPjk3Suket::dokumenKeys(),
             'daftarPengawas' => $this->daftarPengawasBidangDua(),
             'canDispo' => $this->canDisposisiSuket() && (int) $suket->status === EtamPjk3Suket::STATUS_DIAJUKAN,
+            'canGantiPengawas' => $this->canDisposisiSuket()
+                && (int) $suket->status > EtamPjk3Suket::STATUS_DIAJUKAN
+                && (int) $suket->status < EtamPjk3Suket::STATUS_TTD_KADIS,
             'canAnalisis' => $this->isPengawasK3() && in_array((int) $suket->status, [EtamPjk3Suket::STATUS_DISPO, EtamPjk3Suket::STATUS_DRAFT], true)
                 && ($this->currentRoleName() !== 'petugas-bidang' || (int) $suket->pengawas_id === (int) Auth::id()),
             'canAjukanKasi' => $this->canAjukanKeKasi() && (int) $suket->status === EtamPjk3Suket::STATUS_TTD_PENGAWAS,
@@ -193,7 +197,13 @@ class AdminSuketController extends Controller
     {
         abort_unless($this->canDisposisiSuket(), 403);
         $suket = EtamPjk3Suket::findOrFail($id);
-        abort_unless((int) $suket->status === EtamPjk3Suket::STATUS_DIAJUKAN, 422);
+        $statusSekarang = (int) $suket->status;
+        $adalahGanti = $statusSekarang > EtamPjk3Suket::STATUS_DIAJUKAN
+            && $statusSekarang < EtamPjk3Suket::STATUS_TTD_KADIS;
+        abort_unless(
+            $statusSekarang === EtamPjk3Suket::STATUS_DIAJUKAN || $adalahGanti,
+            422
+        );
 
         $validator = Validator::make($request->all(), [
             'pengawas_id' => 'required|exists:users,id',
@@ -209,24 +219,62 @@ class AdminSuketController extends Controller
             422
         );
 
-        $dari = (int) $suket->status;
-        $suket->update([
-            'pengawas_id' => $request->pengawas_id,
+        $pengawasLamaId = $suket->pengawas_id ? (int) $suket->pengawas_id : null;
+        if ($adalahGanti && $pengawasLamaId === $pengawasId && $statusSekarang === EtamPjk3Suket::STATUS_DISPO) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pengawas yang dipilih sama dengan pengawas saat ini.',
+            ]);
+        }
+
+        $dari = $statusSekarang;
+        $payload = [
+            'pengawas_id' => $pengawasId,
             'kasi_id' => Auth::id(),
             'catatan_disposisi' => $request->catatan_disposisi,
             'status' => EtamPjk3Suket::STATUS_DISPO,
             'updated_by' => Auth::id(),
+        ];
+        if ($adalahGanti && $dari > EtamPjk3Suket::STATUS_DISPO) {
+            $payload['ttd_pengawas_at'] = null;
+        }
+
+        DB::transaction(function () use ($suket, $payload, $adalahGanti, $dari, $pengawasLamaId, $pengawasId, $request) {
+            $suket->update($payload);
+
+            if ($adalahGanti) {
+                app(TteQueue::class)->batalkanMenunggu('suket_k3', $suket->getTable(), (int) $suket->id);
+                app(SuketRiwayatService::class)->catat(
+                    $suket,
+                    EtamPjk3SuketRiwayat::AKSI_GANTI_PENGAWAS,
+                    $dari,
+                    EtamPjk3Suket::STATUS_DISPO,
+                    $request->catatan_disposisi ?: 'Pengawas diganti; status kembali ke disposisi.',
+                    null,
+                    [
+                        'pengawas_lama_id' => $pengawasLamaId,
+                        'pengawas_baru_id' => $pengawasId,
+                    ],
+                );
+
+                return;
+            }
+
+            app(SuketRiwayatService::class)->catat(
+                $suket,
+                EtamPjk3SuketRiwayat::AKSI_DISPOSISI,
+                $dari,
+                EtamPjk3Suket::STATUS_DISPO,
+                $request->catatan_disposisi,
+            );
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => $adalahGanti
+                ? 'Pengawas diganti. Status kembali ke disposisi; riwayat tetap tersimpan.'
+                : 'Disposisi ke pengawas berhasil.',
         ]);
-
-        app(SuketRiwayatService::class)->catat(
-            $suket,
-            EtamPjk3SuketRiwayat::AKSI_DISPOSISI,
-            $dari,
-            EtamPjk3Suket::STATUS_DISPO,
-            $request->catatan_disposisi,
-        );
-
-        return response()->json(['success' => true, 'message' => 'Disposisi ke pengawas berhasil.']);
     }
 
     public function analisis(Request $request, string $id)
@@ -318,8 +366,7 @@ class AdminSuketController extends Controller
 
         $nomor = $suket->nomor_suket;
         if (! $nomor) {
-            $kode = $suket->kategori()->value('kode') ?: 'K3';
-            $nomor = $this->nextNomorSuket((int) $suket->kategori_id, $kode);
+            $nomor = $this->nextNomorSuket((int) $suket->kategori_id);
         }
 
         $kategoriAhli = EtamPengawasanK3Kategori::query()->findOrFail((int) $request->ahli_k3_kategori_id);

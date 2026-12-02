@@ -63,12 +63,21 @@
                     @endif
                 @endif
 
-                @if ($canDispo)
+                @if ($canDispo || ($canGantiPengawas ?? false))
                     <div class="card mb-3">
                         <div class="card-header">
-                            <h5 class="mb-0">Disposisi ke Pengawas</h5>
+                            <h5 class="mb-0">
+                                {{ ($canGantiPengawas ?? false) ? 'Ganti Pengawas' : 'Disposisi ke Pengawas' }}
+                            </h5>
                         </div>
                         <div class="card-body">
+                            @if ($canGantiPengawas ?? false)
+                                <p class="text-muted small">
+                                    Pengawas saat ini:
+                                    <strong>{{ $suket->pengawas->name ?? '-' }}</strong>.
+                                    Jika diganti, status kembali ke disposisi; riwayat lama tetap tersimpan.
+                                </p>
+                            @endif
                             <form id="formDispo">
                                 @csrf
                                 <div class="mb-3">
@@ -77,15 +86,21 @@
                                     <select name="pengawas_id" class="form-control" required>
                                         <option value="">Pilih pengawas</option>
                                         @foreach ($daftarPengawas as $pw)
-                                            <option value="{{ $pw->id }}">{{ $pw->name }}</option>
+                                            <option value="{{ $pw->id }}"
+                                                @selected((int) $suket->pengawas_id === (int) $pw->id)>
+                                                {{ $pw->name }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label">Catatan disposisi</label>
+                                    <label class="form-label">
+                                        {{ ($canGantiPengawas ?? false) ? 'Catatan ganti pengawas' : 'Catatan disposisi' }}
+                                    </label>
                                     <textarea name="catatan_disposisi" class="form-control" rows="3"></textarea>
                                 </div>
-                                <button type="submit" class="btn btn-primary">Teruskan ke Pengawas</button>
+                                <button type="submit" class="btn btn-primary">
+                                    {{ ($canGantiPengawas ?? false) ? 'Simpan ganti pengawas' : 'Teruskan ke Pengawas' }}
+                                </button>
                             </form>
                         </div>
                     </div>
