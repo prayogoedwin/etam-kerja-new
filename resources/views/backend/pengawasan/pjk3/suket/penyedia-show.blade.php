@@ -31,8 +31,14 @@
                 @if ((int) $suket->status >= \App\Models\Pengawasan\Pjk3\EtamPjk3Suket::STATUS_DRAFT)
                     <a href="{{ route('pengawasan.suket.penyedia.cetak-lhpp', $suket->id) }}" target="_blank"
                         class="btn btn-primary mb-2">Cetak LHA</a>
-                    <a href="{{ route('pengawasan.suket.penyedia.cetak-suket', $suket->id) }}" target="_blank"
-                        class="btn btn-success mb-2">Cetak Suket</a>
+                    @forelse ($suket->perangkat as $alat)
+                        <a href="{{ route('pengawasan.suket.penyedia.cetak-suket', [$suket->id, $alat->id]) }}"
+                            target="_blank" class="btn btn-success mb-2">Cetak Suket
+                            {{ $alat->nama ?: ($alat->jenis->nama ?? '#'.$loop->iteration) }}</a>
+                    @empty
+                        <a href="{{ route('pengawasan.suket.penyedia.cetak-suket', $suket->id) }}" target="_blank"
+                            class="btn btn-success mb-2">Cetak Suket</a>
+                    @endforelse
                 @endif
 
                 <a href="{{ ($sebagai ?? 'pjk3') === 'uji' ? route('pengawasan.suket.penyedia.terbit.index') : route('pengawasan.suket.penyedia.pengajuan.index') }}"

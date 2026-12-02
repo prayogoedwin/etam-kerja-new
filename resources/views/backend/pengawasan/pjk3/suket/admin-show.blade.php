@@ -28,16 +28,28 @@
                     <div class="mb-3 d-flex flex-wrap gap-2">
                         <a href="{{ route('pengawasan.suket.admin.cetak-lhpp', $suket->id) }}" target="_blank"
                             class="btn btn-primary">Cetak LHA</a>
-                        <a href="{{ route('pengawasan.suket.admin.cetak-suket', $suket->id) }}" target="_blank"
-                            class="btn btn-success">Cetak Suket</a>
                         <a href="{{ route('pengawasan.suket.admin.preview-draft', [$suket->id, 'lha']) }}" target="_blank"
                             class="btn btn-outline-primary" title="Tampilan draft LHA (watermark DRAFT)">Draft LHA</a>
-                        <a href="{{ route('pengawasan.suket.admin.preview-draft', [$suket->id, 'suket']) }}" target="_blank"
-                            class="btn btn-outline-success" title="Tampilan draft Suket (watermark DRAFT)">Draft Suket</a>
                         <a href="{{ route('pengawasan.suket.admin.preview-ds', [$suket->id, 'lha']) }}" target="_blank"
                             class="btn btn-dark" title="PDF LHA yang dikirim ke DS">Preview DS LHA</a>
-                        <a href="{{ route('pengawasan.suket.admin.preview-ds', [$suket->id, 'suket']) }}" target="_blank"
-                            class="btn btn-dark" title="PDF Suket yang dikirim ke DS">Preview DS Suket</a>
+                        @forelse ($suket->perangkat as $alat)
+                            <a href="{{ route('pengawasan.suket.admin.cetak-suket', [$suket->id, $alat->id]) }}"
+                                target="_blank" class="btn btn-success">Cetak Suket
+                                {{ $alat->nama ?: ($alat->jenis->nama ?? '#'.$alat->id) }}</a>
+                            <a href="{{ route('pengawasan.suket.admin.preview-draft', [$suket->id, 'suket', $alat->id]) }}"
+                                target="_blank" class="btn btn-outline-success"
+                                title="Draft Suket">Draft Suket {{ $loop->iteration }}</a>
+                            <a href="{{ route('pengawasan.suket.admin.preview-ds', [$suket->id, 'suket', $alat->id]) }}"
+                                target="_blank" class="btn btn-dark"
+                                title="PDF Suket yang dikirim ke DS">Preview DS Suket {{ $loop->iteration }}</a>
+                        @empty
+                            <a href="{{ route('pengawasan.suket.admin.cetak-suket', $suket->id) }}" target="_blank"
+                                class="btn btn-success">Cetak Suket</a>
+                            <a href="{{ route('pengawasan.suket.admin.preview-draft', [$suket->id, 'suket']) }}"
+                                target="_blank" class="btn btn-outline-success">Draft Suket</a>
+                            <a href="{{ route('pengawasan.suket.admin.preview-ds', [$suket->id, 'suket']) }}"
+                                target="_blank" class="btn btn-dark">Preview DS Suket</a>
+                        @endforelse
                     </div>
                     @if (in_array((int) $suket->status, [
                             \App\Models\Pengawasan\Pjk3\EtamPjk3Suket::STATUS_DRAFT,
@@ -250,89 +262,95 @@
                                     <input type="text" name="nomor_lhpp_pjk3" class="form-control"
                                         value="{{ $lhppForm['nomor_lhpp_pjk3'] }}" required>
                                 </div>
-                                <p class="small text-muted">Setiap objek di tabel atas otomatis punya minimal satu baris uji. Tambah item uji jika satu objek perlu lebih dari satu pengujian.</p>
-                                <div class="table-responsive mb-2">
-                                    <table class="table table-bordered table-sm" id="tabelUji">
-                                        <thead>
-                                            <tr>
-                                                <th>Objek diuji</th>
-                                                <th>Item uji</th>
-                                                <th>Status</th>
-                                                <th>Hasil</th>
-                                                <th></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($lhppForm['uji'] as $j => $uji)
-                                                <tr>
-                                                    <td>
-                                                        <select name="uji[{{ $j }}][perangkat_index]"
-                                                            class="form-control form-control-sm js-uji-perangkat">
-                                                            @foreach ($lhppForm['perangkat'] as $i => $row)
-                                                                <option value="{{ $i }}"
-                                                                    @selected((int) ($uji['perangkat_index'] ?? 0) === (int) $i)>
-                                                                    {{ ($row['nama'] ?? '') !== '' ? $row['nama'] : 'Baris '.($i + 1) }}
-                                                                </option>
-                                                            @endforeach
-                                                        </select>
-                                                    </td>
-                                                    <td><input type="text" name="uji[{{ $j }}][item]"
-                                                            class="form-control form-control-sm"
-                                                            value="{{ $uji['item'] ?? '' }}"></td>
-                                                    <td>
-                                                        <select name="uji[{{ $j }}][status]"
-                                                            class="form-control form-control-sm">
-                                                            <option value="">-</option>
-                                                            <option value="memenuhi"
-                                                                @selected(($uji['status'] ?? '') === 'memenuhi')>
-                                                                Memenuhi</option>
-                                                            <option value="tidak_memenuhi"
-                                                                @selected(($uji['status'] ?? '') === 'tidak_memenuhi')>
-                                                                Tidak memenuhi</option>
-                                                        </select>
-                                                    </td>
-                                                    <td><input type="text" name="uji[{{ $j }}][hasil]"
-                                                            class="form-control form-control-sm"
-                                                            value="{{ $uji['hasil'] ?? '' }}"></td>
-                                                    <td><button type="button"
-                                                            class="btn btn-outline-danger btn-sm js-hapus-baris">&times;</button>
-                                                    </td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <button type="button" class="btn btn-outline-secondary btn-sm mb-3"
-                                    id="btnTambahUji">Tambah item uji</button>
-                                <div class="mb-3">
-                                    <label class="form-label">Narasi pengujian</label>
-                                    <textarea name="narasi_uji" class="form-control" rows="4">{{ $lhppForm['narasi_uji'] }}</textarea>
+                                <p class="small text-muted mb-2">Setiap objek di poin 4 punya blok pengujian sendiri
+                                    (item uji, hasil, narasi, uraian, rekomendasi). Satu objek bisa punya banyak item uji.</p>
+                                <div id="blokHasilPerangkat">
+                                    @foreach ($lhppForm['perangkat'] as $i => $row)
+                                        @php
+                                            $ujiRows = collect($lhppForm['uji'])->filter(fn ($u) => (int) ($u['perangkat_index'] ?? -1) === (int) $i)->values();
+                                            if ($ujiRows->isEmpty()) {
+                                                $ujiRows = collect([['item' => '', 'status' => '', 'hasil' => '']]);
+                                            }
+                                        @endphp
+                                        <div class="border rounded p-3 mb-3 js-hasil-perangkat" data-index="{{ $i }}">
+                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                                <h6 class="mb-0 js-hasil-judul">Objek {{ $i + 1 }}:
+                                                    {{ ($row['nama'] ?? '') !== '' ? $row['nama'] : 'Baris '.($i + 1) }}</h6>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <label class="form-label mb-0 small">Hasil <span class="text-danger">*</span></label>
+                                                    <select name="perangkat[{{ $i }}][is_layak]"
+                                                        class="form-control form-control-sm js-perangkat-hasil" required
+                                                        style="min-width:140px">
+                                                        <option value="">Pilih</option>
+                                                        <option value="1" @selected((string) ($row['is_layak'] ?? '') === '1')>Layak</option>
+                                                        <option value="0" @selected((string) ($row['is_layak'] ?? '') === '0')>Tidak layak</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div class="table-responsive mb-2">
+                                                <table class="table table-bordered table-sm mb-0 js-tabel-uji-perangkat">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Item uji</th>
+                                                            <th style="width:22%">Status</th>
+                                                            <th style="width:22%">Hasil</th>
+                                                            <th style="width:5%"></th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach ($ujiRows as $uji)
+                                                            <tr>
+                                                                <td>
+                                                                    <input type="hidden" class="js-uji-perangkat-index"
+                                                                        name="uji_tmp" value="{{ $i }}">
+                                                                    <input type="text" class="form-control form-control-sm js-uji-item"
+                                                                        value="{{ $uji['item'] ?? '' }}">
+                                                                </td>
+                                                                <td>
+                                                                    <select class="form-control form-control-sm js-uji-status">
+                                                                        <option value="">-</option>
+                                                                        <option value="memenuhi" @selected(($uji['status'] ?? '') === 'memenuhi')>Memenuhi</option>
+                                                                        <option value="tidak_memenuhi" @selected(($uji['status'] ?? '') === 'tidak_memenuhi')>Tidak memenuhi</option>
+                                                                    </select>
+                                                                </td>
+                                                                <td>
+                                                                    <select class="form-control form-control-sm js-uji-hasil">
+                                                                        <option value="">-</option>
+                                                                        <option value="layak" @selected(($uji['hasil'] ?? '') === 'layak')>Layak</option>
+                                                                        <option value="tidak_layak" @selected(($uji['hasil'] ?? '') === 'tidak_layak')>Tidak layak</option>
+                                                                    </select>
+                                                                </td>
+                                                                <td><button type="button"
+                                                                        class="btn btn-outline-danger btn-sm js-hapus-uji-item">&times;</button>
+                                                                </td>
+                                                            </tr>
+                                                        @endforeach
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <button type="button" class="btn btn-outline-secondary btn-sm mb-3 js-tambah-uji-item">Tambah item uji</button>
+                                            <div class="mb-2">
+                                                <label class="form-label">Narasi pengujian</label>
+                                                <textarea name="perangkat[{{ $i }}][narasi_uji]" class="form-control" rows="3">{{ $row['narasi_uji'] ?? '' }}</textarea>
+                                            </div>
+                                            <div class="mb-2">
+                                                <label class="form-label">Uraian kesimpulan <span class="text-danger">*</span></label>
+                                                <textarea name="perangkat[{{ $i }}][hasil_analisis]" class="form-control" rows="3" required>{{ $row['hasil_analisis'] ?? '' }}</textarea>
+                                            </div>
+                                            <div class="mb-0">
+                                                <label class="form-label">Saran / rekomendasi</label>
+                                                <textarea name="perangkat[{{ $i }}][rekomendasi]" class="form-control" rows="2">{{ $row['rekomendasi'] ?? '' }}</textarea>
+                                            </div>
+                                        </div>
+                                    @endforeach
                                 </div>
 
-                                <h6>6. Kesimpulan</h6>
+                                <h6>6. Kesimpulan Keseluruhan</h6>
                                 <div class="mb-3">
-                                    <label class="form-label">Kesimpulan <span class="text-danger">*</span></label>
-                                    <div>
-                                        <div class="form-check form-check-inline">
-                                            <input class="form-check-input" type="radio" name="is_layak"
-                                                id="layak" value="1" @checked((int) $suket->is_layak === 1)>
-                                            <label class="form-check-label text-success" for="layak">Layak / MEMENUHI</label>
-                                        </div>
-                                        <div class="form-check form-check-inline">
-                                            <input class="form-check-input" type="radio" name="is_layak"
-                                                id="tidak-layak" value="0"
-                                                @checked($suket->is_layak !== null && (int) $suket->is_layak === 0)>
-                                            <label class="form-check-label text-danger" for="tidak-layak">Tidak layak</label>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Uraian kesimpulan <span class="text-danger">*</span></label>
-                                    <textarea name="hasil_analisis" class="form-control" rows="4" required>{{ $suket->hasil_analisis }}</textarea>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label">Saran / rekomendasi</label>
-                                    <textarea name="rekomendasi" class="form-control" rows="3">{{ $suket->rekomendasi }}</textarea>
+                                    <label class="form-label">Rekap hasil pengujian</label>
+                                    <input type="text" id="kesimpulanKeseluruhan" class="form-control" readonly
+                                        value="{{ $lhppForm['kesimpulan_keseluruhan'] ?? '' }}">
+                                    <small class="text-muted">Otomatis dari hasil tiap objek (mis. 3 objek: 2 layak, 1 tidak layak). LHA = 1 dokumen; Suket = jumlah objek.</small>
                                 </div>
                                 <button type="submit" class="btn btn-primary">Simpan hasil &amp; terbitkan draft</button>
                             </form>
@@ -540,19 +558,9 @@
             }
 
             function refreshUjiPerangkatOptions() {
-                var options = '';
-                $('#daftarPerangkat .js-perangkat').each(function() {
-                    var $row = $(this);
-                    options += '<option value="' + $row.attr('data-index') + '">' + $('<div>').text(labelPerangkat(
-                        $row)).html() + '</option>';
-                });
-                $('.js-uji-perangkat').each(function() {
-                    var current = $(this).val();
-                    $(this).html(options);
-                    if (current !== null && $(this).find('option[value="' + current + '"]').length) {
-                        $(this).val(current);
-                    }
-                });
+                syncHasilBlokDenganPerangkat();
+                updateJudulHasilBlok();
+                updateKesimpulanKeseluruhan();
             }
 
             function perangkatHtml(pIndex) {
@@ -569,65 +577,129 @@
                     '][lokasi]" class="form-control form-control-sm" placeholder="Control Room"></td><td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm js-hapus-perangkat">&times;</button></td></tr>';
             }
 
-            function nextUjiIndex() {
-                var max = -1;
-                $('#tabelUji tbody tr').each(function() {
-                    var name = $(this).find('select.js-uji-perangkat').attr('name') || '';
-                    var match = name.match(/uji\[(\d+)\]/);
-                    if (match) {
-                        max = Math.max(max, parseInt(match[1], 10));
-                    }
-                });
-                return max + 1;
+            function ujiItemRowHtml() {
+                return '<tr><td><input type="hidden" class="js-uji-perangkat-index" value=""><input type="text" class="form-control form-control-sm js-uji-item"></td><td><select class="form-control form-control-sm js-uji-status"><option value="">-</option><option value="memenuhi">Memenuhi</option><option value="tidak_memenuhi">Tidak memenuhi</option></select></td><td><select class="form-control form-control-sm js-uji-hasil"><option value="">-</option><option value="layak">Layak</option><option value="tidak_layak">Tidak layak</option></select></td><td><button type="button" class="btn btn-outline-danger btn-sm js-hapus-uji-item">&times;</button></td></tr>';
             }
 
-            function ujiRowHtml(uIndex, perangkatIndex) {
-                var options = '';
-                var firstIndex = null;
-                var selected = perangkatIndex != null ? String(perangkatIndex) : null;
-                $('#daftarPerangkat .js-perangkat').each(function() {
-                    var $row = $(this);
-                    var idx = String($row.attr('data-index'));
-                    if (firstIndex === null) {
-                        firstIndex = idx;
-                    }
-                    options += '<option value="' + idx + '"' + (selected === idx ? ' selected' : '') + '>' +
-                        $('<div>').text(labelPerangkat($row)).html() + '</option>';
-                });
-                if (selected === null && firstIndex !== null) {
-                    options = options.replace('value="' + firstIndex + '"', 'value="' + firstIndex + '" selected');
-                }
-                return '<tr><td><select name="uji[' + uIndex +
-                    '][perangkat_index]" class="form-control form-control-sm js-uji-perangkat">' + options +
-                    '</select></td><td><input type="text" name="uji[' + uIndex +
-                    '][item]" class="form-control form-control-sm"></td><td><select name="uji[' + uIndex +
-                    '][status]" class="form-control form-control-sm"><option value="">-</option><option value="memenuhi">Memenuhi</option><option value="tidak_memenuhi">Tidak memenuhi</option></select></td><td><input type="text" name="uji[' +
-                    uIndex +
-                    '][hasil]" class="form-control form-control-sm"></td><td><button type="button" class="btn btn-outline-danger btn-sm js-hapus-baris">&times;</button></td></tr>';
+            function hasilBlokHtml(pIndex, nomor, label) {
+                return '<div class="border rounded p-3 mb-3 js-hasil-perangkat" data-index="' + pIndex +
+                    '"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><h6 class="mb-0 js-hasil-judul">Objek ' +
+                    nomor + ': ' + $('<div>').text(label).html() +
+                    '</h6><div class="d-flex align-items-center gap-2"><label class="form-label mb-0 small">Hasil <span class="text-danger">*</span></label><select name="perangkat[' +
+                    pIndex +
+                    '][is_layak]" class="form-control form-control-sm js-perangkat-hasil" required style="min-width:140px"><option value="">Pilih</option><option value="1">Layak</option><option value="0">Tidak layak</option></select></div></div><div class="table-responsive mb-2"><table class="table table-bordered table-sm mb-0 js-tabel-uji-perangkat"><thead><tr><th>Item uji</th><th style="width:22%">Status</th><th style="width:22%">Hasil</th><th style="width:5%"></th></tr></thead><tbody>' +
+                    ujiItemRowHtml() +
+                    '</tbody></table></div><button type="button" class="btn btn-outline-secondary btn-sm mb-3 js-tambah-uji-item">Tambah item uji</button><div class="mb-2"><label class="form-label">Narasi pengujian</label><textarea name="perangkat[' +
+                    pIndex +
+                    '][narasi_uji]" class="form-control" rows="3"></textarea></div><div class="mb-2"><label class="form-label">Uraian kesimpulan <span class="text-danger">*</span></label><textarea name="perangkat[' +
+                    pIndex +
+                    '][hasil_analisis]" class="form-control" rows="3" required></textarea></div><div class="mb-0"><label class="form-label">Saran / rekomendasi</label><textarea name="perangkat[' +
+                    pIndex + '][rekomendasi]" class="form-control" rows="2"></textarea></div></div>';
             }
 
-            function syncUjiRowsDenganPerangkat() {
+            function syncHasilBlokDenganPerangkat() {
                 var indexes = [];
                 $('#daftarPerangkat .js-perangkat').each(function() {
                     indexes.push(String($(this).attr('data-index')));
                 });
-                var covered = {};
-                $('.js-uji-perangkat').each(function() {
-                    covered[String($(this).val())] = true;
-                });
-                indexes.forEach(function(idx) {
-                    if (!covered[idx]) {
-                        var $row = $(ujiRowHtml(nextUjiIndex(), idx));
-                        $('#tabelUji tbody').append($row);
-                        $row.find('.js-uji-perangkat').val(idx);
+                $('#blokHasilPerangkat .js-hasil-perangkat').each(function() {
+                    var idx = String($(this).attr('data-index'));
+                    if (indexes.indexOf(idx) === -1) {
+                        $(this).remove();
                     }
                 });
-                refreshUjiPerangkatOptions();
+                indexes.forEach(function(idx, i) {
+                    var $blok = $('#blokHasilPerangkat .js-hasil-perangkat[data-index="' + idx + '"]');
+                    if (!$blok.length) {
+                        var $row = $('#daftarPerangkat .js-perangkat[data-index="' + idx + '"]');
+                        $('#blokHasilPerangkat').append(hasilBlokHtml(idx, i + 1, labelPerangkat($row)));
+                    }
+                });
+                $('#blokHasilPerangkat .js-hasil-perangkat').each(function() {
+                    var idx = String($(this).attr('data-index'));
+                    $(this).find('.js-uji-perangkat-index').val(idx);
+                    $(this).find('.js-perangkat-hasil').attr('name', 'perangkat[' + idx + '][is_layak]');
+                    $(this).find('textarea[name*="[narasi_uji]"]').attr('name', 'perangkat[' + idx + '][narasi_uji]');
+                    $(this).find('textarea[name*="[hasil_analisis]"]').attr('name', 'perangkat[' + idx +
+                        '][hasil_analisis]');
+                    $(this).find('textarea[name*="[rekomendasi]"]').attr('name', 'perangkat[' + idx + '][rekomendasi]');
+                });
+            }
+
+            function updateJudulHasilBlok() {
+                $('#daftarPerangkat .js-perangkat').each(function(i) {
+                    var idx = String($(this).attr('data-index'));
+                    var label = labelPerangkat($(this));
+                    $('#blokHasilPerangkat .js-hasil-perangkat[data-index="' + idx + '"] .js-hasil-judul').text(
+                        'Objek ' + (i + 1) + ': ' + label);
+                });
+            }
+
+            function updateKesimpulanKeseluruhan() {
+                var total = 0;
+                var layak = 0;
+                var tidak = 0;
+                $('#blokHasilPerangkat .js-perangkat-hasil').each(function() {
+                    var val = $(this).val();
+                    if (val === '') {
+                        return;
+                    }
+                    total++;
+                    if (val === '1') {
+                        layak++;
+                    } else if (val === '0') {
+                        tidak++;
+                    }
+                });
+                if (total < 1) {
+                    $('#kesimpulanKeseluruhan').val('');
+                    return;
+                }
+                $('#kesimpulanKeseluruhan').val(total + ' objek: ' + layak + ' layak, ' + tidak + ' tidak layak');
+            }
+
+            function serializeAnalisisForm($form) {
+                var data = $form.serializeArray();
+                data = data.filter(function(item) {
+                    return item.name.indexOf('uji[') !== 0 && item.name !== 'uji_tmp';
+                });
+                var uIndex = 0;
+                $('#blokHasilPerangkat .js-hasil-perangkat').each(function() {
+                    var pIndex = String($(this).attr('data-index'));
+                    $(this).find('.js-tabel-uji-perangkat tbody tr').each(function() {
+                        var item = $.trim($(this).find('.js-uji-item').val() || '');
+                        var status = $(this).find('.js-uji-status').val() || '';
+                        var hasil = $(this).find('.js-uji-hasil').val() || '';
+                        if (!item && !status && !hasil) {
+                            return;
+                        }
+                        data.push({
+                            name: 'uji[' + uIndex + '][perangkat_index]',
+                            value: pIndex
+                        });
+                        data.push({
+                            name: 'uji[' + uIndex + '][item]',
+                            value: item
+                        });
+                        data.push({
+                            name: 'uji[' + uIndex + '][status]',
+                            value: status
+                        });
+                        data.push({
+                            name: 'uji[' + uIndex + '][hasil]',
+                            value: hasil
+                        });
+                        uIndex++;
+                    });
+                });
+                return $.param(data);
             }
 
             filterJenisByKategori();
             nomorUlang();
-            syncUjiRowsDenganPerangkat();
+            syncHasilBlokDenganPerangkat();
+            updateJudulHasilBlok();
+            updateKesimpulanKeseluruhan();
             $('#ahli_k3_kategori_id').on('change', filterJenisByKategori);
 
             $(document).on('change', '.js-jenis-perangkat', function() {
@@ -644,13 +716,23 @@
                 refreshUjiPerangkatOptions();
             });
 
-            $(document).on('click', '.js-hapus-baris', function() {
+            $(document).on('change', '.js-perangkat-hasil', updateKesimpulanKeseluruhan);
+
+            $(document).on('click', '.js-hapus-uji-item', function() {
                 var $tbody = $(this).closest('tbody');
                 if ($tbody.find('tr').length > 1) {
                     $(this).closest('tr').remove();
                 } else {
-                    $(this).closest('tr').find('input, select').val('');
+                    $(this).closest('tr').find('input[type="text"], select').val('');
                 }
+            });
+
+            $(document).on('click', '.js-tambah-uji-item', function() {
+                var $blok = $(this).closest('.js-hasil-perangkat');
+                var idx = String($blok.attr('data-index'));
+                var $row = $(ujiItemRowHtml());
+                $row.find('.js-uji-perangkat-index').val(idx);
+                $blok.find('.js-tabel-uji-perangkat tbody').append($row);
             });
 
             $(document).on('click', '.js-hapus-perangkat', function() {
@@ -658,18 +740,9 @@
                 var idx = String($row.attr('data-index'));
                 if ($('#daftarPerangkat .js-perangkat').length > 1) {
                     $row.remove();
-                    $('.js-uji-perangkat').filter(function() {
-                        return String($(this).val()) === idx;
-                    }).each(function() {
-                        var $tr = $(this).closest('tr');
-                        if ($('#tabelUji tbody tr').length > 1) {
-                            $tr.remove();
-                        } else {
-                            $tr.find('input, select').val('');
-                        }
-                    });
+                    $('#blokHasilPerangkat .js-hasil-perangkat[data-index="' + idx + '"]').remove();
                     nomorUlang();
-                    syncUjiRowsDenganPerangkat();
+                    refreshUjiPerangkatOptions();
                 } else {
                     $row.find('input, select').val('');
                     refreshUjiPerangkatOptions();
@@ -684,11 +757,6 @@
                 $baru.find('.js-nama-perangkat').val('');
                 filterJenisByKategori();
                 nomorUlang();
-                syncUjiRowsDenganPerangkat();
-            });
-
-            $('#btnTambahUji').on('click', function() {
-                $('#tabelUji tbody').append(ujiRowHtml(nextUjiIndex()));
                 refreshUjiPerangkatOptions();
             });
 
@@ -697,7 +765,7 @@
                 $.ajax({
                     url: '{{ route('pengawasan.suket.admin.analisis', $suket->id) }}',
                     type: 'POST',
-                    data: $(this).serialize(),
+                    data: serializeAnalisisForm($(this)),
                     success: function(response) {
                         if (response.success) {
                             Swal.fire('Berhasil', response.message, 'success').then(function() {

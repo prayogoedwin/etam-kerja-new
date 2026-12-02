@@ -9,13 +9,24 @@
     $urlVerifikasi = $urlVerifikasi ?? null;
     $qrVerifikasi = $qrVerifikasi ?? null;
     $slotTte = $slotTte ?? 'pengawas';
-    $layak = (int) $suket->is_layak === 1;
-    $perangkat = $suket->perangkat;
+    $fokusPerangkat = $fokusPerangkat ?? null;
+    $layak = $fokusPerangkat
+        ? (int) $fokusPerangkat->is_layak === 1
+        : (int) $suket->is_layak === 1;
+    $perangkat = $fokusPerangkat
+        ? collect([$fokusPerangkat])
+        : $suket->perangkat;
     $teknis = $suket->nilaiLhpp('data_teknis', []);
     $tanggalPeriksa = optional($suket->tanggal_pemeriksaan)->translatedFormat('d F Y') ?? '-';
     $objekK3 = $suket->kategori->nama ?? ($suket->nama_alat ?: 'objek K3');
-    $jenisObjek = $suket->jenis->nama ?? ($suket->nama_alat ?: '-');
+    $jenisObjek = $fokusPerangkat
+        ? ($fokusPerangkat->jenis->nama ?? ($fokusPerangkat->nama ?: '-'))
+        : ($suket->jenis->nama ?? ($suket->nama_alat ?: '-'));
     $nomorLha = $suket->nilaiLhpp('nomor_lhpp_pjk3') ?: ($suket->nomor_suket ?? '-');
+    $nomorSuket = $suket->nomor_suket ?? '-';
+    if ($fokusPerangkat && $suket->perangkat->count() > 1) {
+        $nomorSuket = $nomorSuket.'-'.$fokusPerangkat->urutan;
+    }
     $pengawas = $suket->pengawas;
     $kadis = $kadis ?? null;
     $jabatanPengawas = $pengawas?->admin?->jabatan;
@@ -49,7 +60,7 @@
     @include('backend.pengawasan.pjk3.suket._cetak-k3-kop')
 
     <div class="judul-dok" style="text-decoration: underline;">SURAT KETERANGAN</div>
-    <p class="nomor">Nomor : {{ $suket->nomor_suket ?? '-' }}</p>
+    <p class="nomor">Nomor : {{ $nomorSuket }}</p>
 
     <p>Berdasarkan laporan hasil pengujian Norma Keselamatan dan Kesehatan Kerja yang dilakukan
         oleh Perusahaan PJK3 {{ $pjk3->name ?? '-' }}, pada tanggal {{ $tanggalPeriksa }}

@@ -15,7 +15,17 @@ class EtamPjk3SuketPerangkat extends Model
 
     protected $casts = [
         'urutan' => 'integer',
+        'is_layak' => 'integer',
     ];
+
+    public function hasilLabel(): string
+    {
+        if ($this->is_layak === null) {
+            return '-';
+        }
+
+        return (int) $this->is_layak === 1 ? 'Layak' : 'Tidak layak';
+    }
 
     public function suket(): BelongsTo
     {

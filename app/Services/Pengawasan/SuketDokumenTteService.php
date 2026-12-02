@@ -18,9 +18,14 @@ class SuketDokumenTteService
     public function pathDokumenTte(int $suketId, string $kodeDokumen, bool $sudahTte = false, ?Carbon $waktu = null): string
     {
         $waktu ??= now();
-        $nama = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
-            ? 'suket_tte_'.$suketId.'.pdf'
-            : 'lhpp_tte_'.$suketId.'.pdf';
+        if (EtamPjk3Suket::isKodeDokumenSuket($kodeDokumen)) {
+            $suffix = EtamPjk3Suket::perangkatIdDariKodeDokumen($kodeDokumen);
+            $nama = $suffix
+                ? 'suket_tte_'.$suketId.'_'.$suffix.'.pdf'
+                : 'suket_tte_'.$suketId.'.pdf';
+        } else {
+            $nama = 'lhpp_tte_'.$suketId.'.pdf';
+        }
 
         return sprintf(
             'tte/%s/suket_k3/%s/%s/%s',
@@ -98,7 +103,7 @@ class SuketDokumenTteService
             'profilPjk3', 'profilPerusahaan', 'kategori', 'ahliK3Kategori', 'jenis',
             'pengawas.admin', 'perangkat.jenis', 'perangkat.uji',
         ]);
-        $view = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
+        $view = EtamPjk3Suket::isKodeDokumenSuket($kodeDokumen)
             ? 'backend.pengawasan.pjk3.suket.cetak-suket'
             : 'backend.pengawasan.pjk3.suket.cetak-lhpp';
 
@@ -116,8 +121,15 @@ class SuketDokumenTteService
             $slotTte = 'kadis';
         }
 
+        $fokusPerangkat = null;
+        $perangkatId = EtamPjk3Suket::perangkatIdDariKodeDokumen($kodeDokumen);
+        if ($perangkatId) {
+            $fokusPerangkat = $suket->perangkat->firstWhere('id', $perangkatId);
+        }
+
         $html = view($view, [
             'suket' => $suket,
+            'fokusPerangkat' => $fokusPerangkat,
             'untukDs' => true,
             'tampilDraft' => false,
             'logoBsre' => $this->dataUriLogoBsre(),

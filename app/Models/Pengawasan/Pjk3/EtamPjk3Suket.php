@@ -49,6 +49,53 @@ class EtamPjk3Suket extends Model
 
     public const TTE_DOK_SUKET = 'suket';
 
+    public static function kodeDokumenSuket(?int $perangkatId = null): string
+    {
+        if ($perangkatId && $perangkatId > 0) {
+            return self::TTE_DOK_SUKET.'-'.$perangkatId;
+        }
+
+        return self::TTE_DOK_SUKET;
+    }
+
+    public static function isKodeDokumenSuket(string $kode): bool
+    {
+        return $kode === self::TTE_DOK_SUKET || str_starts_with($kode, self::TTE_DOK_SUKET.'-');
+    }
+
+    public static function perangkatIdDariKodeDokumen(string $kode): ?int
+    {
+        if (preg_match('/^'.preg_quote(self::TTE_DOK_SUKET, '/').'-(\d+)$/', $kode, $m)) {
+            return (int) $m[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * Ringkasan hasil per objek: "3 objek: 2 layak, 1 tidak layak".
+     */
+    public function rekapHasilPengujian(): string
+    {
+        $rows = $this->relationLoaded('perangkat')
+            ? $this->perangkat
+            : $this->perangkat()->get(['id', 'is_layak']);
+
+        $total = $rows->count();
+        if ($total < 1) {
+            if ($this->is_layak === null) {
+                return '-';
+            }
+
+            return (int) $this->is_layak === 1 ? '1 objek: 1 layak, 0 tidak layak' : '1 objek: 0 layak, 1 tidak layak';
+        }
+
+        $layak = $rows->where('is_layak', 1)->count();
+        $tidak = $rows->where('is_layak', 0)->count();
+
+        return $total.' objek: '.$layak.' layak, '.$tidak.' tidak layak';
+    }
+
     public static function statusLabels(): array
     {
         return [
@@ -205,12 +252,20 @@ class EtamPjk3Suket extends Model
                 continue;
             }
 
+            $isLayak = array_key_exists('is_layak', $row) && $row['is_layak'] !== null && $row['is_layak'] !== ''
+                ? (int) $row['is_layak']
+                : null;
+
             $perangkat = $this->perangkat()->create([
                 'jenis_id' => $jenisId,
                 'nama' => $nama,
                 'merk' => trim((string) ($row['merk'] ?? '')) ?: null,
                 'jumlah' => trim((string) ($row['jumlah'] ?? '')) ?: null,
                 'lokasi' => trim((string) ($row['lokasi'] ?? '')) ?: null,
+                'is_layak' => $isLayak,
+                'narasi_uji' => trim((string) ($row['narasi_uji'] ?? '')) ?: null,
+                'hasil_analisis' => trim((string) ($row['hasil_analisis'] ?? '')) ?: null,
+                'rekomendasi' => trim((string) ($row['rekomendasi'] ?? '')) ?: null,
                 'urutan' => $i + 1,
             ]);
 
@@ -225,6 +280,15 @@ class EtamPjk3Suket extends Model
                     continue;
                 }
 
+                $hasilNormal = in_array($hasil, [
+                    EtamPjk3SuketUji::HASIL_LAYAK,
+                    EtamPjk3SuketUji::HASIL_TIDAK_LAYAK,
+                ], true) ? $hasil : (match (strtolower($hasil)) {
+                    'layak', '1', 'memenuhi' => EtamPjk3SuketUji::HASIL_LAYAK,
+                    'tidak layak', 'tidak_layak', '0', 'tidak memenuhi', 'tidak_memenuhi' => EtamPjk3SuketUji::HASIL_TIDAK_LAYAK,
+                    default => $hasil !== '' ? $hasil : null,
+                });
+
                 $perangkat->uji()->create([
                     'suket_id' => $this->id,
                     'item' => $item !== '' ? $item : '-',
@@ -232,7 +296,7 @@ class EtamPjk3Suket extends Model
                         EtamPjk3SuketUji::STATUS_MEMENUHI,
                         EtamPjk3SuketUji::STATUS_TIDAK_MEMENUHI,
                     ], true) ? $status : null,
-                    'hasil' => $hasil !== '' ? $hasil : null,
+                    'hasil' => $hasilNormal,
                     'urutan' => $j + 1,
                 ]);
             }

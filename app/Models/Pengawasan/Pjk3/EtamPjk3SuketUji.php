@@ -15,6 +15,10 @@ class EtamPjk3SuketUji extends Model
 
     public const STATUS_TIDAK_MEMENUHI = 'tidak_memenuhi';
 
+    public const HASIL_LAYAK = 'layak';
+
+    public const HASIL_TIDAK_LAYAK = 'tidak_layak';
+
     protected $casts = [
         'urutan' => 'integer',
     ];
@@ -24,6 +28,14 @@ class EtamPjk3SuketUji extends Model
         return [
             self::STATUS_MEMENUHI => 'Memenuhi',
             self::STATUS_TIDAK_MEMENUHI => 'Tidak memenuhi',
+        ];
+    }
+
+    public static function hasilLabels(): array
+    {
+        return [
+            self::HASIL_LAYAK => 'Layak',
+            self::HASIL_TIDAK_LAYAK => 'Tidak layak',
         ];
     }
 
@@ -40,5 +52,15 @@ class EtamPjk3SuketUji extends Model
     public function statusLabel(): string
     {
         return self::statusLabels()[(string) $this->status] ?? '-';
+    }
+
+    public function hasilLabel(): string
+    {
+        $hasil = (string) $this->hasil;
+        if (array_key_exists($hasil, self::hasilLabels())) {
+            return self::hasilLabels()[$hasil];
+        }
+
+        return $hasil !== '' ? $hasil : '-';
     }
 }

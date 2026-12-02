@@ -391,7 +391,7 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
 
         Route::get('/suket-k3/{id}/file/{key}', [PenyediaSuketController::class, 'file'])->name('pengawasan.suket.penyedia.file');
         Route::get('/suket-k3/{id}/cetak-lhpp', [AdminSuketController::class, 'cetakLhpp'])->name('pengawasan.suket.penyedia.cetak-lhpp');
-        Route::get('/suket-k3/{id}/cetak-suket', [AdminSuketController::class, 'cetakSuket'])->name('pengawasan.suket.penyedia.cetak-suket');
+        Route::get('/suket-k3/{id}/cetak-suket/{perangkatId?}', [AdminSuketController::class, 'cetakSuket'])->name('pengawasan.suket.penyedia.cetak-suket');
     });
 
     Route::prefix('bidang-hi')->group(function () {
@@ -476,9 +476,9 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
         Route::get('/suket-layak-k3', [AdminSuketController::class, 'terbitIndex'])->name('pengawasan.suket.admin.terbit');
         Route::get('/suket/{id}/file/{key}', [AdminSuketController::class, 'file'])->name('pengawasan.suket.admin.file');
         Route::get('/suket/{id}/cetak-lhpp', [AdminSuketController::class, 'cetakLhpp'])->name('pengawasan.suket.admin.cetak-lhpp');
-        Route::get('/suket/{id}/cetak-suket', [AdminSuketController::class, 'cetakSuket'])->name('pengawasan.suket.admin.cetak-suket');
-        Route::get('/suket/{id}/preview-draft/{dok}', [AdminSuketController::class, 'previewDraft'])->name('pengawasan.suket.admin.preview-draft');
-        Route::get('/suket/{id}/preview-ds/{dok}', [AdminSuketController::class, 'previewDs'])->name('pengawasan.suket.admin.preview-ds');
+        Route::get('/suket/{id}/cetak-suket/{perangkatId?}', [AdminSuketController::class, 'cetakSuket'])->name('pengawasan.suket.admin.cetak-suket');
+        Route::get('/suket/{id}/preview-draft/{dok}/{perangkatId?}', [AdminSuketController::class, 'previewDraft'])->name('pengawasan.suket.admin.preview-draft');
+        Route::get('/suket/{id}/preview-ds/{dok}/{perangkatId?}', [AdminSuketController::class, 'previewDs'])->name('pengawasan.suket.admin.preview-ds');
         Route::get('/suket/{id}', [AdminSuketController::class, 'show'])->name('pengawasan.suket.admin.show');
         Route::post('/suket/{id}/disposisi', [AdminSuketController::class, 'disposisi'])->name('pengawasan.suket.admin.disposisi');
         Route::post('/suket/{id}/analisis', [AdminSuketController::class, 'analisis'])->name('pengawasan.suket.admin.analisis');

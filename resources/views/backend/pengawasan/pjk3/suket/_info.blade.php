@@ -113,8 +113,24 @@
             <p><strong>Bidang Ahli K3:</strong> {{ $suket->namaBidangAhliK3() }}</p>
             <p><strong>Nama pengurus:</strong> {{ $suket->nilaiLhpp('nama_pengurus') ?: '-' }}</p>
             <p><strong>Nomor LHPP PJK3:</strong> {{ $suket->nilaiLhpp('nomor_lhpp_pjk3') ?: '-' }}</p>
-            <p><strong>Hasil analisis:</strong><br>{!! nl2br(e($suket->hasil_analisis ?: '-')) !!}</p>
-            <p><strong>Rekomendasi:</strong><br>{!! nl2br(e($suket->rekomendasi ?: '-')) !!}</p>
+            <p><strong>Kesimpulan keseluruhan:</strong>
+                {{ $suket->nilaiLhpp('kesimpulan_keseluruhan') ?: $suket->rekapHasilPengujian() }}</p>
+            @if ($suket->perangkat->isNotEmpty())
+                @foreach ($suket->perangkat as $alat)
+                    <div class="border rounded p-2 mb-2">
+                        <p class="mb-1"><strong>{{ $loop->iteration }}.
+                                {{ $alat->nama ?: ($alat->jenis->nama ?? 'Objek') }}</strong>
+                            — {{ $alat->hasilLabel() }}</p>
+                        <p class="mb-1 small"><strong>Uraian:</strong>
+                            {!! nl2br(e($alat->hasil_analisis ?: '-')) !!}</p>
+                        <p class="mb-0 small"><strong>Rekomendasi:</strong>
+                            {!! nl2br(e($alat->rekomendasi ?: '-')) !!}</p>
+                    </div>
+                @endforeach
+            @else
+                <p><strong>Hasil analisis:</strong><br>{!! nl2br(e($suket->hasil_analisis ?: '-')) !!}</p>
+                <p><strong>Rekomendasi:</strong><br>{!! nl2br(e($suket->rekomendasi ?: '-')) !!}</p>
+            @endif
             <p><strong>TTD pengawas:</strong>
                 {{ optional($suket->ttd_pengawas_at)->format('d-m-Y H:i') ?? 'Belum' }}</p>
             <p><strong>TTD Kepala Dinas:</strong>

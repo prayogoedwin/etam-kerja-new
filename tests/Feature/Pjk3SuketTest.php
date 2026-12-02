@@ -160,17 +160,14 @@ class Pjk3SuketTest extends TestCase
             ->assertSee('Nomor LHPP PJK3');
 
         $this->actingAs($pengawas)
-            ->postJson(route('pengawasan.suket.admin.analisis', $suket->id), $this->payloadAnalisis([
-                'is_layak' => 1,
-                'hasil_analisis' => 'Alat memenuhi syarat K3.',
-                'rekomendasi' => 'Dapat dioperasikan.',
-            ]))
+            ->postJson(route('pengawasan.suket.admin.analisis', $suket->id), $this->payloadAnalisis())
             ->assertOk()
             ->assertJson(['success' => true]);
 
         $suket->refresh();
         $this->assertSame(EtamPjk3Suket::STATUS_DRAFT, (int) $suket->status);
         $this->assertSame(1, (int) $suket->is_layak);
+        $this->assertSame('1 objek: 1 layak, 0 tidak layak', $suket->nilaiLhpp('kesimpulan_keseluruhan'));
         $this->assertSame((int) $kategori->id, (int) $suket->ahli_k3_kategori_id);
         $this->assertSame($kategori->nama, $suket->namaBidangAhliK3());
         $this->assertSame('Budi Santoso', $suket->nilaiLhpp('nama_pengurus'));
@@ -178,12 +175,17 @@ class Pjk3SuketTest extends TestCase
         $alat = EtamPjk3SuketPerangkat::query()->where('suket_id', $suket->id)->first();
         $this->assertNotNull($alat);
         $this->assertSame('MCFA', $alat->nama);
+        $this->assertSame(1, (int) $alat->is_layak);
+        $this->assertSame('Alat memenuhi syarat K3.', $alat->hasil_analisis);
         $this->assertDatabaseHas('etam_pjk3_suket_uji', [
             'suket_id' => $suket->id,
             'perangkat_id' => $alat->id,
             'item' => 'Fungsi alarm',
             'status' => EtamPjk3SuketUji::STATUS_MEMENUHI,
+            'hasil' => EtamPjk3SuketUji::HASIL_LAYAK,
         ]);
+        $this->assertSame(1, EtamTte::query()->where('id_refrensi', $suket->id)->where('kode_dokumen', EtamPjk3Suket::TTE_DOK_LHPP)->count());
+        $this->assertSame(1, EtamTte::query()->where('id_refrensi', $suket->id)->where('kode_dokumen', EtamPjk3Suket::kodeDokumenSuket((int) $alat->id))->count());
         $this->assertMatchesRegularExpression(
             '/^'.preg_quote((string) $kategori->kode, '/').'\.\d{3}\/SUKET-K3\/'.now()->year.'$/',
             (string) $suket->nomor_suket
@@ -249,7 +251,7 @@ class Pjk3SuketTest extends TestCase
         $this->assertDatabaseHas('etam_tte', [
             'nama_modul' => 'suket_k3',
             'id_refrensi' => $suket->id,
-            'kode_dokumen' => EtamPjk3Suket::TTE_DOK_SUKET,
+            'kode_dokumen' => EtamPjk3Suket::kodeDokumenSuket((int) $alat->id),
             'user_id_tujuan' => $pengawas->id,
             'status' => EtamTte::STATUS_MENUNGGU,
         ]);
@@ -374,10 +376,11 @@ class Pjk3SuketTest extends TestCase
             'id_struktur' => EtamStruktur::KODE_DINAS,
             'status' => EtamTte::STATUS_MENUNGGU,
         ]);
+        $alatId = (int) $suket->perangkat()->value('id');
         $this->assertDatabaseHas('etam_tte', [
             'nama_modul' => 'suket_k3',
             'id_refrensi' => $suket->id,
-            'kode_dokumen' => EtamPjk3Suket::TTE_DOK_SUKET,
+            'kode_dokumen' => EtamPjk3Suket::kodeDokumenSuket($alatId),
             'id_struktur' => EtamStruktur::KODE_DINAS,
             'status' => EtamTte::STATUS_MENUNGGU,
         ]);
@@ -469,10 +472,68 @@ class Pjk3SuketTest extends TestCase
             ->assertSee('MSA')
             ->assertSee('Tambah baris objek');
 
-        $halaman->assertSee('name="uji[0][perangkat_index]"', false)
-            ->assertSee('name="uji[1][perangkat_index]"', false)
-            ->assertSee('value="0"', false)
-            ->assertSee('value="1"', false);
+        $halaman->assertSee('js-hasil-perangkat', false)
+            ->assertSee('Hasil', false)
+            ->assertSee('Kesimpulan Keseluruhan')
+            ->assertSee('name="perangkat[0][is_layak]"', false)
+            ->assertSee('name="perangkat[1][is_layak]"', false);
+
+        $this->actingAs($pengawas)
+            ->postJson(route('pengawasan.suket.admin.analisis', $suket->id), $this->payloadAnalisis([
+                'perangkat' => [
+                    [
+                        'jenis_id' => $jenis->id,
+                        'nama' => 'Panel Control',
+                        'merk' => 'ABB',
+                        'jumlah' => '2 Unit',
+                        'lokasi' => 'Control Room',
+                        'is_layak' => 1,
+                        'narasi_uji' => 'Panel aman.',
+                        'hasil_analisis' => 'Panel layak dipakai.',
+                        'rekomendasi' => 'Operasikan normal.',
+                        'uji' => [
+                            ['item' => 'Kontaktor', 'status' => EtamPjk3SuketUji::STATUS_MEMENUHI, 'hasil' => EtamPjk3SuketUji::HASIL_LAYAK],
+                        ],
+                    ],
+                    [
+                        'jenis_id' => $jenis->id,
+                        'nama' => 'Gas Detector',
+                        'merk' => 'MSA',
+                        'jumlah' => '1 Unit',
+                        'lokasi' => 'Area produksi',
+                        'is_layak' => 0,
+                        'narasi_uji' => 'Sensor gagal kalibrasi.',
+                        'hasil_analisis' => 'Detektor belum layak.',
+                        'rekomendasi' => 'Perbaiki sensor.',
+                        'uji' => [
+                            ['item' => 'Kalibrasi', 'status' => EtamPjk3SuketUji::STATUS_TIDAK_MEMENUHI, 'hasil' => EtamPjk3SuketUji::HASIL_TIDAK_LAYAK],
+                        ],
+                    ],
+                ],
+            ]))
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        $suket->refresh();
+        $this->assertSame(0, (int) $suket->is_layak);
+        $this->assertSame('2 objek: 1 layak, 1 tidak layak', $suket->nilaiLhpp('kesimpulan_keseluruhan'));
+        $this->assertSame(2, $suket->perangkat()->count());
+        $this->assertSame(1, EtamTte::query()->where('id_refrensi', $suket->id)->where('kode_dokumen', EtamPjk3Suket::TTE_DOK_LHPP)->count());
+        $ids = $suket->perangkat()->pluck('id');
+        foreach ($ids as $perangkatId) {
+            $this->assertSame(
+                1,
+                EtamTte::query()->where('id_refrensi', $suket->id)->where('kode_dokumen', EtamPjk3Suket::kodeDokumenSuket((int) $perangkatId))->count()
+            );
+        }
+
+        $this->actingAs($pengawas)
+            ->get(route('pengawasan.suket.admin.cetak-lhpp', $suket->id))
+            ->assertOk()
+            ->assertSee('Kesimpulan Keseluruhan')
+            ->assertSee('2 objek: 1 layak, 1 tidak layak')
+            ->assertSee('Panel layak dipakai.')
+            ->assertSee('Detektor belum layak.');
     }
 
     public function test_tidak_layak_also_creates_suket_draft(): void
@@ -805,11 +866,8 @@ class Pjk3SuketTest extends TestCase
         $kategori = $this->kategori();
         $jenis = $this->jenisUntuk($kategori);
 
-        return array_merge([
+        $base = [
             'tanggal_pemeriksaan' => now()->toDateString(),
-            'is_layak' => 1,
-            'hasil_analisis' => 'Alat memenuhi syarat K3.',
-            'rekomendasi' => 'Dapat dioperasikan.',
             'ahli_k3_kategori_id' => $kategori->id,
             'nama_pengurus' => 'Budi Santoso',
             'nomor_lhpp_pjk3' => 'LHPP-PJK3-001',
@@ -823,12 +881,32 @@ class Pjk3SuketTest extends TestCase
                     'merk' => 'Honeywell',
                     'jumlah' => '1',
                     'lokasi' => 'Control room',
+                    'is_layak' => 1,
+                    'narasi_uji' => 'Pengujian fungsi alarm berjalan normal.',
+                    'hasil_analisis' => 'Alat memenuhi syarat K3.',
+                    'rekomendasi' => 'Dapat dioperasikan.',
                     'uji' => [
-                        ['item' => 'Fungsi alarm', 'status' => EtamPjk3SuketUji::STATUS_MEMENUHI, 'hasil' => 'Normal'],
+                        [
+                            'item' => 'Fungsi alarm',
+                            'status' => EtamPjk3SuketUji::STATUS_MEMENUHI,
+                            'hasil' => EtamPjk3SuketUji::HASIL_LAYAK,
+                        ],
                     ],
                 ],
             ],
-        ], $overrides);
+        ];
+
+        // Kompatibilitas tes lama yang masih kirim is_layak / hasil_analisis di root.
+        if (array_key_exists('is_layak', $overrides) || array_key_exists('hasil_analisis', $overrides) || array_key_exists('rekomendasi', $overrides)) {
+            $base['perangkat'][0]['is_layak'] = $overrides['is_layak'] ?? $base['perangkat'][0]['is_layak'];
+            $base['perangkat'][0]['hasil_analisis'] = $overrides['hasil_analisis'] ?? $base['perangkat'][0]['hasil_analisis'];
+            if (array_key_exists('rekomendasi', $overrides)) {
+                $base['perangkat'][0]['rekomendasi'] = $overrides['rekomendasi'];
+            }
+            unset($overrides['is_layak'], $overrides['hasil_analisis'], $overrides['rekomendasi']);
+        }
+
+        return array_merge($base, $overrides);
     }
 
     /**

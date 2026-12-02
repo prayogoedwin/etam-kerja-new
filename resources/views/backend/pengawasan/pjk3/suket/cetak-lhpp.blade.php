@@ -12,6 +12,7 @@
     $perangkat = $suket->perangkat;
     $teknis = $perangkat->isNotEmpty() ? $perangkat : $suket->nilaiLhpp('data_teknis', []);
     $ujiJson = $suket->nilaiLhpp('item_uji', []);
+    $rekap = $suket->nilaiLhpp('kesimpulan_keseluruhan') ?: $suket->rekapHasilPengujian();
     $tanggalPeriksa = optional($suket->tanggal_pemeriksaan)->translatedFormat('d F Y') ?? '-';
     $tempat = $suket->nilaiLhpp('tempat_pengujian') ?: ($suket->lokasi_alat ?: '-');
     $bidangAhli = $suket->namaBidangAhliK3() ?: '-';
@@ -195,21 +196,23 @@
         didapatkan hasil pengujian sebagai berikut:</p>
 
     @if ($perangkat->isNotEmpty())
-        <table class="grid">
-            <thead>
-                <tr>
-                    <th>Pemeriksaan/Pengujian</th>
-                    <th>Status</th>
-                    <th>Keterangan/Hasil</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($perangkat as $alat)
+        @foreach ($perangkat as $alat)
+            <p><strong>{{ $loop->iteration }}. {{ $alat->nama ?: ($alat->jenis->nama ?? 'Objek') }}
+                    ({{ $alat->hasilLabel() }})</strong></p>
+            <table class="grid">
+                <thead>
+                    <tr>
+                        <th>Pemeriksaan/Pengujian</th>
+                        <th>Status</th>
+                        <th>Hasil</th>
+                    </tr>
+                </thead>
+                <tbody>
                     @forelse ($alat->uji as $row)
                         <tr>
                             <td>{{ $row->item ?: ($alat->nama ?: '-') }}</td>
                             <td>{{ $row->statusLabel() }}</td>
-                            <td>{{ $row->hasil ?: '-' }}</td>
+                            <td>{{ $row->hasilLabel() }}</td>
                         </tr>
                     @empty
                         <tr>
@@ -217,16 +220,17 @@
                             <td colspan="2">-</td>
                         </tr>
                     @endforelse
-                @endforeach
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+            <div class="mb-2">{!! nl2br(e($alat->narasi_uji ?: '-')) !!}</div>
+        @endforeach
     @elseif (is_array($ujiJson) && count($ujiJson))
         <table class="grid">
             <thead>
                 <tr>
                     <th>Pemeriksaan/Pengujian</th>
                     <th>Status</th>
-                    <th>Keterangan/Hasil</th>
+                    <th>Hasil</th>
                 </tr>
             </thead>
             <tbody>
@@ -234,20 +238,39 @@
                     <tr>
                         <td>{{ $row['item'] ?? '-' }}</td>
                         <td>{{ ($row['status'] ?? '') === 'memenuhi' ? 'Memenuhi' : (($row['status'] ?? '') === 'tidak_memenuhi' ? 'Tidak memenuhi' : '-') }}</td>
-                        <td>{{ $row['hasil'] ?? '-' }}</td>
+                        <td>
+                            @php
+                                $hasilRow = $row['hasil'] ?? '';
+                                echo match ($hasilRow) {
+                                    'layak' => 'Layak',
+                                    'tidak_layak' => 'Tidak layak',
+                                    default => ($hasilRow !== '' ? $hasilRow : '-'),
+                                };
+                            @endphp
+                        </td>
                     </tr>
                 @endforeach
             </tbody>
         </table>
+        <div>{!! nl2br(e($suket->nilaiLhpp('narasi_uji') ?: '-')) !!}</div>
     @endif
 
-    <div>{!! nl2br(e($suket->nilaiLhpp('narasi_uji') ?: '-')) !!}</div>
-
     <p class="bagian">7. Kesimpulan dan Saran</p>
-    <p><strong>a. Kesimpulan</strong></p>
-    <p>- {{ $suket->hasil_analisis ?: ('Berdasarkan hasil pemeriksaan dan pengujian menunjukkan hasil '.$hasil.' persyaratan Keselamatan dan Kesehatan Kerja.') }}</p>
-    <p><strong>b. Saran</strong></p>
-    <div>- {!! nl2br(e($suket->rekomendasi ?: '-')) !!}</div>
+    @if ($perangkat->isNotEmpty())
+        @foreach ($perangkat as $alat)
+            <p><strong>{{ $loop->iteration }}. {{ $alat->nama ?: ($alat->jenis->nama ?? 'Objek') }}</strong></p>
+            <p>a. Kesimpulan: {{ $alat->hasil_analisis ?: '-' }}</p>
+            <p>b. Saran: {{ $alat->rekomendasi ?: '-' }}</p>
+        @endforeach
+    @else
+        <p><strong>a. Kesimpulan</strong></p>
+        <p>- {{ $suket->hasil_analisis ?: ('Berdasarkan hasil pemeriksaan dan pengujian menunjukkan hasil '.$hasil.' persyaratan Keselamatan dan Kesehatan Kerja.') }}</p>
+        <p><strong>b. Saran</strong></p>
+        <div>- {!! nl2br(e($suket->rekomendasi ?: '-')) !!}</div>
+    @endif
+
+    <p class="bagian">8. Kesimpulan Keseluruhan</p>
+    <p><strong>{{ $rekap }}</strong></p>
 
     <div class="ttd-block">
         <p class="ttd-tanggal">Samarinda, {{ $tanggalTtd }}</p>

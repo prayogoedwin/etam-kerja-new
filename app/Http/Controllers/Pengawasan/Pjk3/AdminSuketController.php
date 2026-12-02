@@ -235,11 +235,9 @@ class AdminSuketController extends Controller
         $suket = $this->findVisible($id);
         abort_unless(in_array((int) $suket->status, [EtamPjk3Suket::STATUS_DISPO, EtamPjk3Suket::STATUS_DRAFT], true), 422);
 
+        $hasilUji = EtamPjk3SuketUji::HASIL_LAYAK.','.EtamPjk3SuketUji::HASIL_TIDAK_LAYAK;
         $validator = Validator::make($request->all(), [
             'tanggal_pemeriksaan' => 'required|date',
-            'is_layak' => 'required|in:0,1',
-            'hasil_analisis' => 'required|string',
-            'rekomendasi' => 'nullable|string',
             'ahli_k3_kategori_id' => 'required|exists:etam_pengawasan_k3_kategori,id',
             'tempat_pengujian' => 'nullable|string|max:255',
             'nama_pengurus' => 'required|string|max:255',
@@ -254,22 +252,25 @@ class AdminSuketController extends Controller
             'tahun_pasang' => 'nullable|integer|min:1900|max:2100',
             'nomor_lhpp_pjk3' => 'required|string|max:120',
             'dasar_hukum' => 'nullable|string',
-            'narasi_uji' => 'nullable|string',
             'perangkat' => 'required|array|min:1',
             'perangkat.*.jenis_id' => 'nullable|exists:etam_pengawasan_k3_jenis,id',
             'perangkat.*.nama' => 'nullable|string|max:255',
             'perangkat.*.merk' => 'nullable|string|max:255',
             'perangkat.*.jumlah' => 'nullable|string|max:50',
             'perangkat.*.lokasi' => 'nullable|string|max:255',
+            'perangkat.*.is_layak' => 'nullable|in:0,1',
+            'perangkat.*.narasi_uji' => 'nullable|string',
+            'perangkat.*.hasil_analisis' => 'nullable|string',
+            'perangkat.*.rekomendasi' => 'nullable|string',
             'uji' => 'nullable|array',
             'uji.*.perangkat_index' => 'nullable|integer|min:0',
             'uji.*.item' => 'nullable|string|max:255',
             'uji.*.status' => 'nullable|in:'.EtamPjk3SuketUji::STATUS_MEMENUHI.','.EtamPjk3SuketUji::STATUS_TIDAK_MEMENUHI,
-            'uji.*.hasil' => 'nullable|string|max:500',
+            'uji.*.hasil' => 'nullable|in:'.$hasilUji,
             'perangkat.*.uji' => 'nullable|array',
             'perangkat.*.uji.*.item' => 'nullable|string|max:255',
             'perangkat.*.uji.*.status' => 'nullable|in:'.EtamPjk3SuketUji::STATUS_MEMENUHI.','.EtamPjk3SuketUji::STATUS_TIDAK_MEMENUHI,
-            'perangkat.*.uji.*.hasil' => 'nullable|string|max:500',
+            'perangkat.*.uji.*.hasil' => 'nullable|in:'.$hasilUji,
         ]);
         if ($validator->fails()) {
             return response()->json(['success' => false, 'errors' => $validator->errors()]);
@@ -283,6 +284,38 @@ class AdminSuketController extends Controller
             ]);
         }
 
+        foreach ($perangkat as $i => $row) {
+            if (! array_key_exists('is_layak', $row) || $row['is_layak'] === null || $row['is_layak'] === '') {
+                return response()->json([
+                    'success' => false,
+                    'errors' => ['perangkat.'.$i.'.is_layak' => ['Hasil layak/tidak layak wajib diisi untuk setiap objek.']],
+                ]);
+            }
+            if (trim((string) ($row['hasil_analisis'] ?? '')) === '') {
+                return response()->json([
+                    'success' => false,
+                    'errors' => ['perangkat.'.$i.'.hasil_analisis' => ['Uraian kesimpulan wajib diisi untuk setiap objek.']],
+                ]);
+            }
+        }
+
+        $layakCount = collect($perangkat)->where('is_layak', 1)->count();
+        $tidakCount = collect($perangkat)->where('is_layak', 0)->count();
+        $totalObjek = count($perangkat);
+        $isLayak = $tidakCount === 0 && $layakCount > 0 ? 1 : 0;
+        $rekap = $totalObjek.' objek: '.$layakCount.' layak, '.$tidakCount.' tidak layak';
+        $hasilGabungan = collect($perangkat)
+            ->map(fn (array $row, int $i) => ($i + 1).'. '.trim((string) ($row['nama'] ?? 'Objek')).': '.trim((string) ($row['hasil_analisis'] ?? '')))
+            ->implode("\n");
+        $rekomendasiGabungan = collect($perangkat)
+            ->map(function (array $row, int $i) {
+                $teks = trim((string) ($row['rekomendasi'] ?? ''));
+
+                return $teks !== '' ? ($i + 1).'. '.trim((string) ($row['nama'] ?? 'Objek')).': '.$teks : null;
+            })
+            ->filter()
+            ->implode("\n");
+
         $nomor = $suket->nomor_suket;
         if (! $nomor) {
             $kode = $suket->kategori()->value('kode') ?: 'K3';
@@ -291,15 +324,17 @@ class AdminSuketController extends Controller
 
         $kategoriAhli = EtamPengawasanK3Kategori::query()->findOrFail((int) $request->ahli_k3_kategori_id);
 
-        DB::transaction(function () use ($request, $suket, $nomor, $kategoriAhli, $perangkat) {
+        DB::transaction(function () use ($request, $suket, $nomor, $kategoriAhli, $perangkat, $isLayak, $rekap, $hasilGabungan, $rekomendasiGabungan) {
             $dari = (int) $suket->status;
+            $lhpp = $this->collectLhpp($request, $kategoriAhli->nama);
+            $lhpp['kesimpulan_keseluruhan'] = $rekap;
             $suket->update([
                 'tanggal_pemeriksaan' => $request->tanggal_pemeriksaan,
-                'is_layak' => $request->is_layak,
-                'hasil_analisis' => $request->hasil_analisis,
-                'rekomendasi' => $request->rekomendasi,
+                'is_layak' => $isLayak,
+                'hasil_analisis' => $hasilGabungan !== '' ? $hasilGabungan : $rekap,
+                'rekomendasi' => $rekomendasiGabungan !== '' ? $rekomendasiGabungan : null,
                 'ahli_k3_kategori_id' => $kategoriAhli->id,
-                'lhpp' => $this->collectLhpp($request, $kategoriAhli->nama),
+                'lhpp' => $lhpp,
                 'nomor_suket' => $nomor,
                 'status' => EtamPjk3Suket::STATUS_DRAFT,
                 'updated_by' => Auth::id(),
@@ -314,11 +349,11 @@ class AdminSuketController extends Controller
             );
         });
 
-        app(SuketK3Handler::class)->ajukanPengawas($suket->fresh());
+        app(SuketK3Handler::class)->ajukanPengawas($suket->fresh(['perangkat']));
 
         return response()->json([
             'success' => true,
-            'message' => 'Hasil analisis disimpan. LHA dan Suket masuk antrean TTE Anda.',
+            'message' => 'Hasil analisis disimpan. LHA (1) dan Suket ('.count($perangkat).') masuk antrean TTE Anda.',
         ]);
     }
 
@@ -401,28 +436,31 @@ class AdminSuketController extends Controller
         return $this->cetakDokumen($id, EtamPjk3Suket::TTE_DOK_LHPP);
     }
 
-    public function cetakSuket(string $id)
+    public function cetakSuket(string $id, ?string $perangkatId = null)
     {
-        return $this->cetakDokumen($id, EtamPjk3Suket::TTE_DOK_SUKET);
+        $suket = $this->cetakContext($id);
+        $kodeDokumen = $this->resolveKodeDokumenSuket($suket, $perangkatId);
+
+        return $this->cetakDokumen($id, $kodeDokumen);
     }
 
-    public function previewDraft(string $id, string $dok)
+    public function previewDraft(string $id, string $dok, ?string $perangkatId = null)
     {
-        $kodeDokumen = $this->kodeDokumenDariParam($dok);
         $suket = $this->cetakContext($id);
+        $kodeDokumen = $this->kodeDokumenDariParam($dok, $suket, $perangkatId);
 
         return $this->renderCetakHtml($suket, $kodeDokumen, tampilDraft: true);
     }
 
-    public function previewDs(string $id, string $dok)
+    public function previewDs(string $id, string $dok, ?string $perangkatId = null)
     {
         abort_unless($this->canAccessSuketAdmin(), 403);
 
-        $kodeDokumen = $this->kodeDokumenDariParam($dok);
         $suket = $this->cetakContext($id);
+        $kodeDokumen = $this->kodeDokumenDariParam($dok, $suket, $perangkatId);
         $pdf = app(SuketDokumenTteService::class)->pdfUntukDs($suket, $kodeDokumen);
-        $nama = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
-            ? 'preview-ds-suket-'.$suket->id.'.pdf'
+        $nama = EtamPjk3Suket::isKodeDokumenSuket($kodeDokumen)
+            ? 'preview-ds-suket-'.$suket->id.($perangkatId ? '-'.$perangkatId : '').'.pdf'
             : 'preview-ds-lha-'.$suket->id.'.pdf';
 
         return response($pdf, 200, [
@@ -439,7 +477,7 @@ class AdminSuketController extends Controller
         if ($pakaiAsli) {
             $path = app(SuketDokumenTteService::class)->pathBerkasTte($suket, $kodeDokumen);
             if ($path) {
-                $nama = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
+                $nama = EtamPjk3Suket::isKodeDokumenSuket($kodeDokumen)
                     ? 'suket-k3-'.$suket->id.'.pdf'
                     : 'lha-k3-'.$suket->id.'.pdf';
 
@@ -457,33 +495,64 @@ class AdminSuketController extends Controller
         );
     }
 
-    private function kodeDokumenDariParam(string $dok): string
+    private function kodeDokumenDariParam(string $dok, EtamPjk3Suket $suket, ?string $perangkatId = null): string
     {
         $dok = strtolower(trim($dok));
         if (in_array($dok, ['lha', 'lhpp'], true)) {
             return EtamPjk3Suket::TTE_DOK_LHPP;
         }
-        if ($dok === 'suket') {
-            return EtamPjk3Suket::TTE_DOK_SUKET;
+        if ($dok === 'suket' || str_starts_with($dok, 'suket-')) {
+            if (str_starts_with($dok, 'suket-')) {
+                return $dok;
+            }
+
+            return $this->resolveKodeDokumenSuket($suket, $perangkatId);
         }
 
         abort(404);
     }
 
+    private function resolveKodeDokumenSuket(EtamPjk3Suket $suket, ?string $perangkatId = null): string
+    {
+        $suket->loadMissing('perangkat');
+        if ($perangkatId) {
+            $id = (int) $perangkatId;
+            abort_unless($suket->perangkat->contains('id', $id), 404);
+
+            return EtamPjk3Suket::kodeDokumenSuket($id);
+        }
+
+        if ($suket->perangkat->count() === 1) {
+            return EtamPjk3Suket::kodeDokumenSuket((int) $suket->perangkat->first()->id);
+        }
+
+        if ($suket->perangkat->isNotEmpty()) {
+            return EtamPjk3Suket::kodeDokumenSuket((int) $suket->perangkat->first()->id);
+        }
+
+        return EtamPjk3Suket::TTE_DOK_SUKET;
+    }
+
     private function renderCetakHtml(EtamPjk3Suket $suket, string $kodeDokumen, bool $tampilDraft)
     {
-        $view = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
+        $view = EtamPjk3Suket::isKodeDokumenSuket($kodeDokumen)
             ? 'backend.pengawasan.pjk3.suket.cetak-suket'
             : 'backend.pengawasan.pjk3.suket.cetak-lhpp';
 
-        $suket->loadMissing(['pengawas.admin']);
+        $suket->loadMissing(['pengawas.admin', 'perangkat.jenis', 'perangkat.uji']);
         $kadisId = User::idKepalaDinas();
         $kadis = $kadisId
             ? User::query()->with('admin')->find($kadisId)
             : null;
+        $fokusPerangkat = null;
+        $perangkatId = EtamPjk3Suket::perangkatIdDariKodeDokumen($kodeDokumen);
+        if ($perangkatId) {
+            $fokusPerangkat = $suket->perangkat->firstWhere('id', $perangkatId);
+        }
 
         return view($view, [
             'suket' => $suket,
+            'fokusPerangkat' => $fokusPerangkat,
             'untukDs' => false,
             'tampilDraft' => $tampilDraft,
             'logoBsre' => asset('assets/etam_be/images/logo/logo_bsre.png'),
@@ -522,7 +591,7 @@ class AdminSuketController extends Controller
             'negara_pembuat' => $suket->nilaiLhpp('negara_pembuat'),
             'tahun_pasang' => $suket->nilaiLhpp('tahun_pasang'),
             'nomor_lhpp_pjk3' => $suket->nilaiLhpp('nomor_lhpp_pjk3'),
-            'narasi_uji' => $suket->nilaiLhpp('narasi_uji'),
+            'kesimpulan_keseluruhan' => $suket->nilaiLhpp('kesimpulan_keseluruhan') ?: $suket->rekapHasilPengujian(),
             'perangkat' => $this->perangkatFormDefaults($suket),
             'uji' => $this->ujiFormDefaults($suket),
         ];
@@ -561,7 +630,7 @@ class AdminSuketController extends Controller
                 $uji = $row->uji->map(fn ($item) => [
                     'item' => $item->item,
                     'status' => $item->status,
-                    'hasil' => $item->hasil,
+                    'hasil' => $this->normalisasiHasilUji($item->hasil),
                 ])->all();
 
                 return [
@@ -570,6 +639,10 @@ class AdminSuketController extends Controller
                     'merk' => $row->merk,
                     'jumlah' => $row->jumlah,
                     'lokasi' => $row->lokasi,
+                    'is_layak' => $row->is_layak,
+                    'narasi_uji' => $row->narasi_uji,
+                    'hasil_analisis' => $row->hasil_analisis,
+                    'rekomendasi' => $row->rekomendasi,
                     'uji' => $uji !== [] ? $uji : [['item' => '', 'status' => '', 'hasil' => '']],
                 ];
             })->all();
@@ -580,9 +653,14 @@ class AdminSuketController extends Controller
             $ujiLegacy = $suket->nilaiLhpp('item_uji', []);
 
             return collect($legacy)->values()->map(function (array $row, int $i) use ($suket, $ujiLegacy) {
-                $uji = $i === 0 && is_array($ujiLegacy) && $ujiLegacy !== []
+                $ujiRaw = $i === 0 && is_array($ujiLegacy) && $ujiLegacy !== []
                     ? $ujiLegacy
                     : [['item' => '', 'status' => '', 'hasil' => '']];
+                $uji = collect($ujiRaw)->map(fn ($item) => [
+                    'item' => is_array($item) ? ($item['item'] ?? '') : '',
+                    'status' => is_array($item) ? ($item['status'] ?? '') : '',
+                    'hasil' => $this->normalisasiHasilUji(is_array($item) ? ($item['hasil'] ?? '') : ''),
+                ])->all();
 
                 return [
                     'jenis_id' => $suket->jenis_id,
@@ -590,6 +668,10 @@ class AdminSuketController extends Controller
                     'merk' => $row['merk'] ?? '',
                     'jumlah' => $row['jumlah'] ?? '',
                     'lokasi' => $row['lokasi'] ?? '',
+                    'is_layak' => $suket->is_layak,
+                    'narasi_uji' => $i === 0 ? $suket->nilaiLhpp('narasi_uji') : '',
+                    'hasil_analisis' => $i === 0 ? $suket->hasil_analisis : '',
+                    'rekomendasi' => $i === 0 ? $suket->rekomendasi : '',
                     'uji' => $uji,
                 ];
             })->all();
@@ -601,8 +683,29 @@ class AdminSuketController extends Controller
             'merk' => '',
             'jumlah' => $suket->jumlah_unit ? (string) $suket->jumlah_unit : '',
             'lokasi' => (string) $suket->lokasi_alat,
+            'is_layak' => $suket->is_layak,
+            'narasi_uji' => $suket->nilaiLhpp('narasi_uji'),
+            'hasil_analisis' => $suket->hasil_analisis,
+            'rekomendasi' => $suket->rekomendasi,
             'uji' => [],
         ]];
+    }
+
+    private function normalisasiHasilUji(mixed $hasil): string
+    {
+        $nilai = trim((string) $hasil);
+        if ($nilai === '') {
+            return '';
+        }
+        if (in_array($nilai, [EtamPjk3SuketUji::HASIL_LAYAK, EtamPjk3SuketUji::HASIL_TIDAK_LAYAK], true)) {
+            return $nilai;
+        }
+
+        return match (strtolower($nilai)) {
+            'layak', '1', 'memenuhi' => EtamPjk3SuketUji::HASIL_LAYAK,
+            'tidak layak', 'tidak_layak', '0', 'tidak memenuhi', 'tidak_memenuhi' => EtamPjk3SuketUji::HASIL_TIDAK_LAYAK,
+            default => '',
+        };
     }
 
     /**
@@ -674,7 +777,6 @@ class AdminSuketController extends Controller
             'negara_pembuat' => trim((string) $request->input('negara_pembuat')),
             'tahun_pasang' => $request->filled('tahun_pasang') ? (int) $request->input('tahun_pasang') : null,
             'nomor_lhpp_pjk3' => trim((string) $request->input('nomor_lhpp_pjk3')),
-            'narasi_uji' => trim((string) $request->input('narasi_uji')),
         ];
     }
 

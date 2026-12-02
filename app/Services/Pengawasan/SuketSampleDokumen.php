@@ -115,7 +115,7 @@ class SuketSampleDokumen
     public function renderDraftHtml(string $kodeDokumen): string
     {
         $suket = $this->buatSuket();
-        $view = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
+        $view = EtamPjk3Suket::isKodeDokumenSuket($kodeDokumen)
             ? 'backend.pengawasan.pjk3.suket.cetak-suket'
             : 'backend.pengawasan.pjk3.suket.cetak-lhpp';
 
@@ -134,7 +134,7 @@ class SuketSampleDokumen
     public function buatPdfDs(string $kodeDokumen): string
     {
         $suket = $this->buatSuket();
-        $view = $kodeDokumen === EtamPjk3Suket::TTE_DOK_SUKET
+        $view = EtamPjk3Suket::isKodeDokumenSuket($kodeDokumen)
             ? 'backend.pengawasan.pjk3.suket.cetak-suket'
             : 'backend.pengawasan.pjk3.suket.cetak-lhpp';
 
