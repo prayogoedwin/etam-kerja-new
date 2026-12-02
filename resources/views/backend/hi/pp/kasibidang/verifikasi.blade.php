@@ -97,13 +97,13 @@
 
                                         <div class="form-group row">
                                             <label class="col-sm-3 col-form-label">
-                                                Batas Revisi @if ($ajuan->verifikasi_kabid === null)<span class="text-danger">*</span>@else<span class="text-muted">(opsional, internal)</span>@endif
+                                                Batas Revisi Perusahaan <span class="text-danger">*</span>
                                             </label>
                                             <div class="col-sm-9">
                                                 <input type="date" name="batas_revisi" id="batas_revisi" class="form-control"
-                                                    value="{{ old('batas_revisi', $ajuan->batas_revisi ? \Carbon\Carbon::parse($ajuan->batas_revisi)->format('Y-m-d') : '') }}"
+                                                    value="{{ old('batas_revisi', $ajuan->batasRevisiPerusahaan()?->format('Y-m-d') ?? '') }}"
                                                     min="{{ date('Y-m-d') }}">
-                                                <small class="text-muted">{{ $ajuan->verifikasi_kabid === null ? 'Tanggal batas akhir revisi perusahaan' : 'Batas tindak lanjut internal, bukan batas revisi perusahaan' }} (tidak boleh sebelum hari ini).</small>
+                                                <small class="text-muted">Tanggal batas akhir revisi perusahaan (tidak boleh sebelum hari ini).</small>
                                             </div>
                                         </div>
 
@@ -163,7 +163,7 @@ $(function () {
         if (val === 'revisi') {
             $('#row-revisi').show();
             $('#keterangan').prop('required', true);
-            $('#batas_revisi').prop('required', @json($ajuan->verifikasi_kabid === null));
+            $('#batas_revisi').prop('required', true);
         } else {
             $('#row-revisi').hide();
             $('#keterangan').prop('required', false);
