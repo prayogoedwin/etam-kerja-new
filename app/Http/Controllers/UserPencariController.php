@@ -529,10 +529,10 @@ class UserPencariController extends Controller
             $csvData = [];
             foreach ($pencaris as $pencari) {
                 $csvData[] = [
-                    $pencari->user->name ?? '',
+                    $pencari->name ?? '',
                     $pencari->user->email ?? '',
-                    '"'.($pencari->user->whatsapp ?? '').'"',  // Add quotes around the whatsapp
-                    '"'.($pencari->ktp ?? '').'"',  // Add quotes around the ktp
+                    $pencari->user->whatsapp ?? '',
+                    $pencari->ktp ?? '',
                     $pencari->tempat_lahir ?? '',
                     $pencari->tanggal_lahir ?? '',
                     $pencari->gender ?? '',
@@ -571,12 +571,11 @@ class UserPencariController extends Controller
                     'Gender', 'Status Perkawinan', 'Agama', 'Provinsi', 'Kabkota', 'Kecamatan',
                     'Alamat', 'Kodepos', 'Pendidikan Terakhir', 'Jurusan', 'Tahun Lulus',
                     'Medsos', 'Status Kerja', 'Tanggal Daftar',
-                ]);
+                ], ';');
 
                 // Add data rows
                 foreach ($csvData as $row) {
-                    fputcsv($handle, $row, ';');  // Set separator to ':'
-                    // fputcsv($handle, $row); // Set separator to ','
+                    fputcsv($handle, $row, ';');
                 }
 
                 fclose($handle);

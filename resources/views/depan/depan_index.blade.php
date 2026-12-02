@@ -173,7 +173,7 @@
 
             <div class="col-lg-5 offset-lg-1">
                 <div class="estimate-thumb">
-                    <img src="{{ asset('assets') }}/etam_fe/images/default/jon-matching.png" alt="Image Not Found">
+                    <img src="{{ asset('assets') }}/etam_fe/images/default/jon-matchingnew.png" alt="Image Not Found">
                     <div class="shape">
                         <img src="{{ asset('assets') }}/etam_fe/img/shape/53-5.png" alt="Shape">
                     </div>
