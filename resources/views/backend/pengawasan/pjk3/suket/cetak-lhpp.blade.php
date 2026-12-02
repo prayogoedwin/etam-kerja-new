@@ -59,6 +59,13 @@
         dengan ini kami laporkan hasil Pengujian sebagai berikut:</p>
 
     <p class="bagian">1. Dasar Pelaksanaan</p>
+    <table class="data">
+        <tr>
+            <td class="label">a. Nomor Surat Permohonan</td>
+            <td class="sep">:</td>
+            <td>{{ $suket->nilaiLhpp('nomor_surat_permohonan') ?: '-' }}</td>
+        </tr>
+    </table>
     <div>{!! nl2br(e($suket->nilaiLhpp('dasar_hukum') ?: '-')) !!}</div>
 
     <p class="bagian">2. Waktu dan Tempat</p>

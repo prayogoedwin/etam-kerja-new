@@ -58,8 +58,8 @@
                                         </div>
                                     </div>
                                     <h6 class="mt-2">Alat / objek yang diuji</h6>
-                                    <p class="small text-muted">Satu baris per alat. Bisa ditambah sesuai LHPP. Pengawas
-                                        akan melihat daftar ini dan tetap bisa ubah, tambah, atau kurangi.</p>
+                                    <p class="small text-muted">Satu baris per alat sesuai LHPP. Pengawas akan melihat
+                                        daftar ini dan tetap bisa ubah atau tambah objek.</p>
                                     <div class="table-responsive mb-2">
                                         <table class="table table-bordered table-sm" id="tabelTeknis">
                                             <thead>
@@ -70,7 +70,6 @@
                                                     <th>Merk</th>
                                                     <th>Jumlah</th>
                                                     <th>Lokasi</th>
-                                                    <th style="width:4%"></th>
                                                 </tr>
                                             </thead>
                                             <tbody id="daftarPerangkat">
@@ -99,15 +98,10 @@
                                                     <td><input type="text" name="perangkat[0][lokasi]"
                                                             class="form-control form-control-sm"
                                                             placeholder="Control Room"></td>
-                                                    <td class="text-center"><button type="button"
-                                                            class="btn btn-outline-danger btn-sm js-hapus-perangkat">&times;</button>
-                                                    </td>
                                                 </tr>
                                             </tbody>
                                         </table>
                                     </div>
-                                    <button type="button" class="btn btn-outline-primary btn-sm mb-3"
-                                        id="btnTambahPerangkat">Tambah baris alat</button>
 
                                     <div class="mb-3">
                                         <label class="form-label fw-bold">Nomor LHPP PJK3 <span
@@ -234,34 +228,6 @@
                 });
             }
 
-            function nextIndex($items) {
-                var max = -1;
-                $items.each(function() {
-                    max = Math.max(max, parseInt($(this).attr('data-index'), 10) || 0);
-                });
-                return max + 1;
-            }
-
-            function nomorUlang() {
-                $('#daftarPerangkat .js-perangkat').each(function(i) {
-                    $(this).find('.js-nomor').text(i + 1);
-                });
-            }
-
-            function perangkatHtml(pIndex) {
-                return '<tr class="js-perangkat" data-index="' + pIndex +
-                    '"><td class="js-nomor align-middle"></td><td><select name="perangkat[' + pIndex +
-                    '][jenis_id]" class="form-control form-control-sm js-jenis-perangkat">' + jenisOptionsHtml +
-                    '</select></td><td><input type="text" name="perangkat[' + pIndex +
-                    '][nama]" class="form-control form-control-sm js-nama-perangkat" placeholder="Contoh: Panel Control"></td><td><input type="text" name="perangkat[' +
-                    pIndex +
-                    '][merk]" class="form-control form-control-sm" placeholder="Merk"></td><td><input type="text" name="perangkat[' +
-                    pIndex +
-                    '][jumlah]" class="form-control form-control-sm" placeholder="1 Unit"></td><td><input type="text" name="perangkat[' +
-                    pIndex +
-                    '][lokasi]" class="form-control form-control-sm" placeholder="Control Room"></td><td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm js-hapus-perangkat">&times;</button></td></tr>';
-            }
-
             filterJenisByKategori();
             $('#kategori_id').on('change', filterJenisByKategori);
 
@@ -272,25 +238,6 @@
                     $nama.val(nama);
                     $nama.data('auto', nama);
                 }
-            });
-
-            $(document).on('click', '.js-hapus-perangkat', function() {
-                if ($('#daftarPerangkat .js-perangkat').length > 1) {
-                    $(this).closest('.js-perangkat').remove();
-                    nomorUlang();
-                } else {
-                    $(this).closest('.js-perangkat').find('input, select').val('');
-                }
-            });
-
-            $('#btnTambahPerangkat').on('click', function() {
-                var pIndex = nextIndex($('#daftarPerangkat .js-perangkat'));
-                $('#daftarPerangkat').append(perangkatHtml(pIndex));
-                var $baru = $('#daftarPerangkat .js-perangkat').last();
-                $baru.find('.js-jenis-perangkat').val('');
-                $baru.find('.js-nama-perangkat').val('');
-                filterJenisByKategori();
-                nomorUlang();
             });
 
             $('#formSuket').on('submit', function(e) {

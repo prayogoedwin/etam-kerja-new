@@ -141,6 +141,12 @@
                                             value="{{ optional($suket->tanggal_pemeriksaan)->format('Y-m-d') ?? now()->toDateString() }}"
                                             required>
                                     </div>
+                                    <div class="col-md-6 mb-3">
+                                        <label class="form-label">Nomor Surat Permohonan</label>
+                                        <input type="text" name="nomor_surat_permohonan" class="form-control"
+                                            value="{{ $lhppForm['nomor_surat_permohonan'] }}"
+                                            placeholder="Contoh: 001/PJK3/SP/2026" maxlength="120">
+                                    </div>
                                     <div class="col-md-12 mb-3">
                                         <label class="form-label">Dasar pelaksanaan</label>
                                         <textarea name="dasar_hukum" class="form-control" rows="3"
@@ -225,7 +231,6 @@
                                                 <th>Merk</th>
                                                 <th>Jumlah</th>
                                                 <th>Lokasi</th>
-                                                <th style="width:4%"></th>
                                             </tr>
                                         </thead>
                                         <tbody id="daftarPerangkat">
@@ -260,9 +265,6 @@
                                                             class="form-control form-control-sm"
                                                             value="{{ $row['lokasi'] ?? '' }}"
                                                             placeholder="Control Room"></td>
-                                                    <td class="text-center"><button type="button"
-                                                            class="btn btn-outline-danger btn-sm js-hapus-perangkat">&times;</button>
-                                                    </td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
@@ -309,7 +311,6 @@
                                                             <th>Item uji</th>
                                                             <th style="width:22%">Status</th>
                                                             <th style="width:22%">Hasil</th>
-                                                            <th style="width:5%"></th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -334,9 +335,6 @@
                                                                         <option value="layak" @selected(($uji['hasil'] ?? '') === 'layak')>Layak</option>
                                                                         <option value="tidak_layak" @selected(($uji['hasil'] ?? '') === 'tidak_layak')>Tidak layak</option>
                                                                     </select>
-                                                                </td>
-                                                                <td><button type="button"
-                                                                        class="btn btn-outline-danger btn-sm js-hapus-uji-item">&times;</button>
                                                                 </td>
                                                             </tr>
                                                         @endforeach
@@ -589,11 +587,11 @@
                     pIndex +
                     '][jumlah]" class="form-control form-control-sm" placeholder="1 Unit"></td><td><input type="text" name="perangkat[' +
                     pIndex +
-                    '][lokasi]" class="form-control form-control-sm" placeholder="Control Room"></td><td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm js-hapus-perangkat">&times;</button></td></tr>';
+                    '][lokasi]" class="form-control form-control-sm" placeholder="Control Room"></td></tr>';
             }
 
             function ujiItemRowHtml() {
-                return '<tr><td><input type="hidden" class="js-uji-perangkat-index" value=""><input type="text" class="form-control form-control-sm js-uji-item"></td><td><select class="form-control form-control-sm js-uji-status"><option value="">-</option><option value="memenuhi">Memenuhi</option><option value="tidak_memenuhi">Tidak memenuhi</option></select></td><td><select class="form-control form-control-sm js-uji-hasil"><option value="">-</option><option value="layak">Layak</option><option value="tidak_layak">Tidak layak</option></select></td><td><button type="button" class="btn btn-outline-danger btn-sm js-hapus-uji-item">&times;</button></td></tr>';
+                return '<tr><td><input type="hidden" class="js-uji-perangkat-index" value=""><input type="text" class="form-control form-control-sm js-uji-item"></td><td><select class="form-control form-control-sm js-uji-status"><option value="">-</option><option value="memenuhi">Memenuhi</option><option value="tidak_memenuhi">Tidak memenuhi</option></select></td><td><select class="form-control form-control-sm js-uji-hasil"><option value="">-</option><option value="layak">Layak</option><option value="tidak_layak">Tidak layak</option></select></td></tr>';
             }
 
             function hasilBlokHtml(pIndex, nomor, label) {
@@ -602,7 +600,7 @@
                     nomor + ': ' + $('<div>').text(label).html() +
                     '</h6><div class="d-flex align-items-center gap-2"><label class="form-label mb-0 small">Hasil <span class="text-danger">*</span></label><select name="perangkat[' +
                     pIndex +
-                    '][is_layak]" class="form-control form-control-sm js-perangkat-hasil" required style="min-width:140px"><option value="">Pilih</option><option value="1">Layak</option><option value="0">Tidak layak</option></select></div></div><div class="table-responsive mb-2"><table class="table table-bordered table-sm mb-0 js-tabel-uji-perangkat"><thead><tr><th>Item uji</th><th style="width:22%">Status</th><th style="width:22%">Hasil</th><th style="width:5%"></th></tr></thead><tbody>' +
+                    '][is_layak]" class="form-control form-control-sm js-perangkat-hasil" required style="min-width:140px"><option value="">Pilih</option><option value="1">Layak</option><option value="0">Tidak layak</option></select></div></div><div class="table-responsive mb-2"><table class="table table-bordered table-sm mb-0 js-tabel-uji-perangkat"><thead><tr><th>Item uji</th><th style="width:22%">Status</th><th style="width:22%">Hasil</th></tr></thead><tbody>' +
                     ujiItemRowHtml() +
                     '</tbody></table></div><button type="button" class="btn btn-outline-secondary btn-sm mb-3 js-tambah-uji-item">Tambah item uji</button><div class="mb-2"><label class="form-label">Narasi pengujian</label><textarea name="perangkat[' +
                     pIndex +
@@ -733,35 +731,12 @@
 
             $(document).on('change', '.js-perangkat-hasil', updateKesimpulanKeseluruhan);
 
-            $(document).on('click', '.js-hapus-uji-item', function() {
-                var $tbody = $(this).closest('tbody');
-                if ($tbody.find('tr').length > 1) {
-                    $(this).closest('tr').remove();
-                } else {
-                    $(this).closest('tr').find('input[type="text"], select').val('');
-                }
-            });
-
             $(document).on('click', '.js-tambah-uji-item', function() {
                 var $blok = $(this).closest('.js-hasil-perangkat');
                 var idx = String($blok.attr('data-index'));
                 var $row = $(ujiItemRowHtml());
                 $row.find('.js-uji-perangkat-index').val(idx);
                 $blok.find('.js-tabel-uji-perangkat tbody').append($row);
-            });
-
-            $(document).on('click', '.js-hapus-perangkat', function() {
-                var $row = $(this).closest('.js-perangkat');
-                var idx = String($row.attr('data-index'));
-                if ($('#daftarPerangkat .js-perangkat').length > 1) {
-                    $row.remove();
-                    $('#blokHasilPerangkat .js-hasil-perangkat[data-index="' + idx + '"]').remove();
-                    nomorUlang();
-                    refreshUjiPerangkatOptions();
-                } else {
-                    $row.find('input, select').val('');
-                    refreshUjiPerangkatOptions();
-                }
             });
 
             $('#btnTambahPerangkat').on('click', function() {

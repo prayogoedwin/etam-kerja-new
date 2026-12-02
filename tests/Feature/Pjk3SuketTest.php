@@ -74,7 +74,7 @@ class Pjk3SuketTest extends TestCase
             ->get(route('pengawasan.suket.penyedia.pengajuan.create'))
             ->assertOk()
             ->assertSee('Kode perusahaan yang diperiksa')
-            ->assertSee('Tambah baris alat')
+            ->assertDontSee('Tambah baris alat')
             ->assertSee('Nomor LHPP PJK3')
             ->assertDontSee('PT Perusahaan Diuji')
             ->assertDontSee('Pilih perusahaan yang sudah punya akun');
@@ -171,6 +171,7 @@ class Pjk3SuketTest extends TestCase
         $this->assertSame((int) $kategori->id, (int) $suket->ahli_k3_kategori_id);
         $this->assertSame($kategori->nama, $suket->namaBidangAhliK3());
         $this->assertSame('Budi Santoso', $suket->nilaiLhpp('nama_pengurus'));
+        $this->assertSame('001/PJK3/SP/2026', $suket->nilaiLhpp('nomor_surat_permohonan'));
         $this->assertSame('LHPP-PJK3-001', $suket->nilaiLhpp('nomor_lhpp_pjk3'));
         $alat = EtamPjk3SuketPerangkat::query()->where('suket_id', $suket->id)->first();
         $this->assertNotNull($alat);
@@ -946,6 +947,7 @@ class Pjk3SuketTest extends TestCase
             'tanggal_pemeriksaan' => now()->toDateString(),
             'ahli_k3_kategori_id' => $kategori->id,
             'nama_pengurus' => 'Budi Santoso',
+            'nomor_surat_permohonan' => '001/PJK3/SP/2026',
             'nomor_lhpp_pjk3' => 'LHPP-PJK3-001',
             'jenis_usaha' => 'Perseroan Terbatas',
             'jumlah_pekerja' => 40,

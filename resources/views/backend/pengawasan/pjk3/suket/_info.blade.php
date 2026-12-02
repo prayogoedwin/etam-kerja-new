@@ -112,6 +112,7 @@
                 {{ optional($suket->tanggal_pemeriksaan)->format('d-m-Y') ?? '-' }}</p>
             <p><strong>Bidang Ahli K3:</strong> {{ $suket->namaBidangAhliK3() }}</p>
             <p><strong>Nama pengurus:</strong> {{ $suket->nilaiLhpp('nama_pengurus') ?: '-' }}</p>
+            <p><strong>Nomor Surat Permohonan:</strong> {{ $suket->nilaiLhpp('nomor_surat_permohonan') ?: '-' }}</p>
             <p><strong>Nomor LHPP PJK3:</strong> {{ $suket->nilaiLhpp('nomor_lhpp_pjk3') ?: '-' }}</p>
             <p><strong>Kesimpulan keseluruhan:</strong>
                 {{ $suket->nilaiLhpp('kesimpulan_keseluruhan') ?: $suket->rekapHasilPengujian() }}</p>
