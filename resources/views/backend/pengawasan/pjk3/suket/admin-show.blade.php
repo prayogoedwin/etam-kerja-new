@@ -219,8 +219,8 @@
                                 </div>
 
                                 <h6>4. Data teknis objek pengujian</h6>
-                                <p class="small text-muted">Salin dari LHPP PJK3. Satu baris per objek (Panel Control, Gas
-                                    Detector, dst.). Jenis dipakai untuk pemetaan laporan; nama boleh diubah.</p>
+                                <p class="small text-muted">Data dari pengajuan PJK3. Jenis dipakai untuk pemetaan laporan;
+                                    nama boleh diubah.</p>
                                 <div class="table-responsive mb-2">
                                     <table class="table table-bordered table-sm" id="tabelTeknis">
                                         <thead>
@@ -270,8 +270,6 @@
                                         </tbody>
                                     </table>
                                 </div>
-                                <button type="button" class="btn btn-outline-primary btn-sm mb-3"
-                                    id="btnTambahPerangkat">Tambah baris objek</button>
 
                                 <h6>5. Hasil pengujian</h6>
                                 <div class="mb-3">
@@ -280,7 +278,7 @@
                                         value="{{ $lhppForm['nomor_lhpp_pjk3'] }}" required>
                                 </div>
                                 <p class="small text-muted mb-2">Setiap objek di poin 4 punya blok pengujian sendiri
-                                    (item uji, hasil, narasi, uraian, rekomendasi). Satu objek bisa punya banyak item uji.</p>
+                                    (item uji, hasil, narasi, uraian, rekomendasi).</p>
                                 <div id="blokHasilPerangkat">
                                     @foreach ($lhppForm['perangkat'] as $i => $row)
                                         @php
@@ -341,7 +339,6 @@
                                                     </tbody>
                                                 </table>
                                             </div>
-                                            <button type="button" class="btn btn-outline-secondary btn-sm mb-3 js-tambah-uji-item">Tambah item uji</button>
                                             <div class="mb-2">
                                                 <label class="form-label">Narasi pengujian</label>
                                                 <textarea name="perangkat[{{ $i }}][narasi_uji]" class="form-control" rows="3">{{ $row['narasi_uji'] ?? '' }}</textarea>
@@ -520,9 +517,6 @@
                 return;
             }
 
-            var jenisOptionsHtml = $('#daftarPerangkat .js-jenis-perangkat').first().html() ||
-                '<option value="">Pilih jenis</option>';
-
             function filterJenisByKategori() {
                 var kategoriId = String($('#ahli_k3_kategori_id').val() || '');
                 $('.js-jenis-perangkat').each(function() {
@@ -542,14 +536,6 @@
                     }
                 });
                 refreshUjiPerangkatOptions();
-            }
-
-            function nextIndex($items) {
-                var max = -1;
-                $items.each(function() {
-                    max = Math.max(max, parseInt($(this).attr('data-index'), 10) || 0);
-                });
-                return max + 1;
             }
 
             function nomorUlang() {
@@ -576,20 +562,6 @@
                 updateKesimpulanKeseluruhan();
             }
 
-            function perangkatHtml(pIndex) {
-                return '<tr class="js-perangkat" data-index="' + pIndex +
-                    '"><td class="js-nomor align-middle"></td><td><select name="perangkat[' + pIndex +
-                    '][jenis_id]" class="form-control form-control-sm js-jenis-perangkat">' + jenisOptionsHtml +
-                    '</select></td><td><input type="text" name="perangkat[' + pIndex +
-                    '][nama]" class="form-control form-control-sm js-nama-perangkat" placeholder="Contoh: Panel Control"></td><td><input type="text" name="perangkat[' +
-                    pIndex +
-                    '][merk]" class="form-control form-control-sm" placeholder="Merk"></td><td><input type="text" name="perangkat[' +
-                    pIndex +
-                    '][jumlah]" class="form-control form-control-sm" placeholder="1 Unit"></td><td><input type="text" name="perangkat[' +
-                    pIndex +
-                    '][lokasi]" class="form-control form-control-sm" placeholder="Control Room"></td></tr>';
-            }
-
             function ujiItemRowHtml() {
                 return '<tr><td><input type="hidden" class="js-uji-perangkat-index" value=""><input type="text" class="form-control form-control-sm js-uji-item"></td><td><select class="form-control form-control-sm js-uji-status"><option value="">-</option><option value="memenuhi">Memenuhi</option><option value="tidak_memenuhi">Tidak memenuhi</option></select></td><td><select class="form-control form-control-sm js-uji-hasil"><option value="">-</option><option value="layak">Layak</option><option value="tidak_layak">Tidak layak</option></select></td></tr>';
             }
@@ -602,7 +574,7 @@
                     pIndex +
                     '][is_layak]" class="form-control form-control-sm js-perangkat-hasil" required style="min-width:140px"><option value="">Pilih</option><option value="1">Layak</option><option value="0">Tidak layak</option></select></div></div><div class="table-responsive mb-2"><table class="table table-bordered table-sm mb-0 js-tabel-uji-perangkat"><thead><tr><th>Item uji</th><th style="width:22%">Status</th><th style="width:22%">Hasil</th></tr></thead><tbody>' +
                     ujiItemRowHtml() +
-                    '</tbody></table></div><button type="button" class="btn btn-outline-secondary btn-sm mb-3 js-tambah-uji-item">Tambah item uji</button><div class="mb-2"><label class="form-label">Narasi pengujian</label><textarea name="perangkat[' +
+                    '</tbody></table></div><div class="mb-2"><label class="form-label">Narasi pengujian</label><textarea name="perangkat[' +
                     pIndex +
                     '][narasi_uji]" class="form-control" rows="3"></textarea></div><div class="mb-2"><label class="form-label">Uraian kesimpulan <span class="text-danger">*</span></label><textarea name="perangkat[' +
                     pIndex +
@@ -730,25 +702,6 @@
             });
 
             $(document).on('change', '.js-perangkat-hasil', updateKesimpulanKeseluruhan);
-
-            $(document).on('click', '.js-tambah-uji-item', function() {
-                var $blok = $(this).closest('.js-hasil-perangkat');
-                var idx = String($blok.attr('data-index'));
-                var $row = $(ujiItemRowHtml());
-                $row.find('.js-uji-perangkat-index').val(idx);
-                $blok.find('.js-tabel-uji-perangkat tbody').append($row);
-            });
-
-            $('#btnTambahPerangkat').on('click', function() {
-                var pIndex = nextIndex($('#daftarPerangkat .js-perangkat'));
-                $('#daftarPerangkat').append(perangkatHtml(pIndex));
-                var $baru = $('#daftarPerangkat .js-perangkat').last();
-                $baru.find('.js-jenis-perangkat').val('');
-                $baru.find('.js-nama-perangkat').val('');
-                filterJenisByKategori();
-                nomorUlang();
-                refreshUjiPerangkatOptions();
-            });
 
             $('#formAnalisis').on('submit', function(e) {
                 e.preventDefault();

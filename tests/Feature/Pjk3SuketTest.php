@@ -348,28 +348,71 @@ class Pjk3SuketTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'application/pdf');
 
+        $this->actingAs($adminLihat)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('Ajukan ke Kepala Seksi')
+            ->assertSee('TTD Pengawas')
+            ->assertSee('Riwayat proses')
+            ->assertSee('TTE pengawas selesai');
+
         $adminBidang = $this->makeUser('admin-bidang', ['kode_struktur' => '2']);
+        $this->actingAs($adminBidang)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('Ajukan ke Kasi');
         $this->actingAs($adminBidang)
             ->postJson(route('pengawasan.suket.admin.ajukan-kasi', $suket->id), ['catatan' => 'Mohon review Kasi'])
             ->assertOk()
             ->assertJson(['success' => true]);
         $suket->refresh();
         $this->assertSame(EtamPjk3Suket::STATUS_KE_KASI, (int) $suket->status);
+        $this->assertDatabaseHas('etam_pjk3_suket_riwayat', [
+            'suket_id' => $suket->id,
+            'aksi' => EtamPjk3SuketRiwayat::AKSI_AJUKAN_KASI,
+            'dari_status' => EtamPjk3Suket::STATUS_TTD_PENGAWAS,
+            'ke_status' => EtamPjk3Suket::STATUS_KE_KASI,
+            'catatan' => 'Mohon review Kasi',
+        ]);
 
+        $this->actingAs($kasi)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('Ajukan ke Kepala Bidang')
+            ->assertSee('Diajukan ke Kasi');
         $this->actingAs($kasi)
             ->postJson(route('pengawasan.suket.admin.ajukan-kabid', $suket->id), ['catatan' => 'Mohon ACC Kabid'])
             ->assertOk()
             ->assertJson(['success' => true]);
         $suket->refresh();
         $this->assertSame(EtamPjk3Suket::STATUS_KE_KABID, (int) $suket->status);
+        $this->assertDatabaseHas('etam_pjk3_suket_riwayat', [
+            'suket_id' => $suket->id,
+            'aksi' => EtamPjk3SuketRiwayat::AKSI_AJUKAN_KABID,
+            'dari_status' => EtamPjk3Suket::STATUS_KE_KASI,
+            'ke_status' => EtamPjk3Suket::STATUS_KE_KABID,
+            'catatan' => 'Mohon ACC Kabid',
+        ]);
 
         $kabid = $this->makeUser('kepala-bidang', ['kode_struktur' => '2']);
+        $this->actingAs($kabid)
+            ->get(route('pengawasan.suket.admin.show', $suket->id))
+            ->assertOk()
+            ->assertSee('ACC Kepala Bidang')
+            ->assertSee('Diajukan ke Kabid');
         $this->actingAs($kabid)
             ->postJson(route('pengawasan.suket.admin.acc-kabid', $suket->id), ['catatan' => 'ACC'])
             ->assertOk()
             ->assertJson(['success' => true]);
         $suket->refresh();
         $this->assertSame(EtamPjk3Suket::STATUS_ACC_KABID, (int) $suket->status);
+        $this->assertDatabaseHas('etam_pjk3_suket_riwayat', [
+            'suket_id' => $suket->id,
+            'aksi' => EtamPjk3SuketRiwayat::AKSI_ACC_KABID,
+            'dari_status' => EtamPjk3Suket::STATUS_KE_KABID,
+            'ke_status' => EtamPjk3Suket::STATUS_ACC_KABID,
+            'catatan' => 'ACC',
+        ]);
 
         $kadis = $this->makeUser('eksekutif-provinsi');
         $this->assertDatabaseMissing('etam_tte', [
@@ -473,7 +516,8 @@ class Pjk3SuketTest extends TestCase
             ->assertSee('Gas Detector')
             ->assertSee('ABB')
             ->assertSee('MSA')
-            ->assertSee('Tambah baris objek');
+            ->assertDontSee('Tambah baris objek')
+            ->assertDontSee('Tambah item uji');
 
         $halaman->assertSee('js-hasil-perangkat', false)
             ->assertSee('Hasil', false)
