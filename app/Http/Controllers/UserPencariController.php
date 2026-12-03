@@ -109,23 +109,19 @@ class UserPencariController extends Controller
             if (! empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
                 $pencaris->where(function ($query) use ($searchValue) {
-                    // Filter berdasarkan user
-                    $query->whereHas('user', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%")
-                            ->orWhere('email', 'like', "%$searchValue%")
-                            ->orWhere('whatsapp', 'like', "%$searchValue%");
-                    })
-                    // Filter berdasarkan provinsi
+                    $query->where('users_pencari.ktp', 'like', "%{$searchValue}%")
+                        ->orWhere('users_pencari.name', 'like', "%{$searchValue}%")
+                        ->orWhereHas('user', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%")
+                                ->orWhere('email', 'like', "%$searchValue%")
+                                ->orWhere('whatsapp', 'like', "%$searchValue%");
+                        })
                         ->orWhereHas('provinsi', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         })
-
-                    // Filter berdasarkan provinsi
                         ->orWhereHas('kabkota', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         })
-
-                     // Filter berdasarkan provinsi
                         ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         })
@@ -220,23 +216,19 @@ class UserPencariController extends Controller
             if (! empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
                 $pencaris->where(function ($query) use ($searchValue) {
-                    // Filter berdasarkan user
-                    $query->whereHas('user', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%")
-                            ->orWhere('email', 'like', "%$searchValue%")
-                            ->orWhere('whatsapp', 'like', "%$searchValue%");
-                    })
-                    // Filter berdasarkan provinsi
+                    $query->where('users_pencari.ktp', 'like', "%{$searchValue}%")
+                        ->orWhere('users_pencari.name', 'like', "%{$searchValue}%")
+                        ->orWhereHas('user', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%")
+                                ->orWhere('email', 'like', "%$searchValue%")
+                                ->orWhere('whatsapp', 'like', "%$searchValue%");
+                        })
                         ->orWhereHas('provinsi', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         })
-
-                    // Filter berdasarkan provinsi
                         ->orWhereHas('kabkota', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         })
-
-                     // Filter berdasarkan provinsi
                         ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         });
@@ -317,23 +309,19 @@ class UserPencariController extends Controller
             if (! empty($request->search['value'])) {
                 $searchValue = $request->search['value'];
                 $pencaris->where(function ($query) use ($searchValue) {
-                    // Filter berdasarkan user
-                    $query->whereHas('user', function ($query) use ($searchValue) {
-                        $query->where('name', 'like', "%$searchValue%")
-                            ->orWhere('email', 'like', "%$searchValue%")
-                            ->orWhere('whatsapp', 'like', "%$searchValue%");
-                    })
-                    // Filter berdasarkan provinsi
+                    $query->where('users_pencari.ktp', 'like', "%{$searchValue}%")
+                        ->orWhere('users_pencari.name', 'like', "%{$searchValue}%")
+                        ->orWhereHas('user', function ($query) use ($searchValue) {
+                            $query->where('name', 'like', "%$searchValue%")
+                                ->orWhere('email', 'like', "%$searchValue%")
+                                ->orWhere('whatsapp', 'like', "%$searchValue%");
+                        })
                         ->orWhereHas('provinsi', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         })
-
-                    // Filter berdasarkan provinsi
                         ->orWhereHas('kabkota', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         })
-
-                     // Filter berdasarkan provinsi
                         ->orWhereHas('kecamatan', function ($query) use ($searchValue) {
                             $query->where('name', 'like', "%$searchValue%");
                         });
@@ -495,22 +483,24 @@ class UserPencariController extends Controller
                 'jurusan:id,nama',
                 'agama:id,name',
             ])
-                ->where(function ($query) use ($search) {  // Use $search here
-                    // Filter berdasarkan user
-                    $query->whereHas('user', function ($query) use ($search) {
-                        $query->where('name', 'like', "%$search%")
-                            ->orWhere('email', 'like', "%$search%")
-                            ->orWhere('whatsapp', 'like', "%$search%");
-                    })
-                    // Filter berdasarkan provinsi
+                ->where(function ($query) use ($search) {
+                    if ($search === '') {
+                        return;
+                    }
+
+                    $query->where('users_pencari.ktp', 'like', "%{$search}%")
+                        ->orWhere('users_pencari.name', 'like', "%{$search}%")
+                        ->orWhereHas('user', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%")
+                                ->orWhere('email', 'like', "%$search%")
+                                ->orWhere('whatsapp', 'like', "%$search%");
+                        })
                         ->orWhereHas('provinsi', function ($query) use ($search) {
                             $query->where('name', 'like', "%$search%");
                         })
-                    // Filter berdasarkan kabkota
                         ->orWhereHas('kabkota', function ($query) use ($search) {
                             $query->where('name', 'like', "%$search%");
                         })
-                    // Filter berdasarkan kecamatan
                         ->orWhereHas('kecamatan', function ($query) use ($search) {
                             $query->where('name', 'like', "%$search%");
                         });
@@ -612,22 +602,24 @@ class UserPencariController extends Controller
                 'jurusan:id,nama',
                 'agama:id,name',
             ])
-                ->where(function ($query) use ($search) {  // Use $search here
-                    // Filter berdasarkan user
-                    $query->whereHas('user', function ($query) use ($search) {
-                        $query->where('name', 'like', "%$search%")
-                            ->orWhere('email', 'like', "%$search%")
-                            ->orWhere('whatsapp', 'like', "%$search%");
-                    })
-                    // Filter berdasarkan provinsi
+                ->where(function ($query) use ($search) {
+                    if ($search === '') {
+                        return;
+                    }
+
+                    $query->where('users_pencari.ktp', 'like', "%{$search}%")
+                        ->orWhere('users_pencari.name', 'like', "%{$search}%")
+                        ->orWhereHas('user', function ($query) use ($search) {
+                            $query->where('name', 'like', "%$search%")
+                                ->orWhere('email', 'like', "%$search%")
+                                ->orWhere('whatsapp', 'like', "%$search%");
+                        })
                         ->orWhereHas('provinsi', function ($query) use ($search) {
                             $query->where('name', 'like', "%$search%");
                         })
-                    // Filter berdasarkan kabkota
                         ->orWhereHas('kabkota', function ($query) use ($search) {
                             $query->where('name', 'like', "%$search%");
                         })
-                    // Filter berdasarkan kecamatan
                         ->orWhereHas('kecamatan', function ($query) use ($search) {
                             $query->where('name', 'like', "%$search%");
                         });
