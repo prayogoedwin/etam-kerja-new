@@ -31,6 +31,8 @@ class PenyediaPpController extends Controller
                 'verifikasi_admin',
                 'verifikasi_kasi',
                 'verifikasi_kabid',
+                'batas_revisi',
+                'batas_revisi_perusahaan',
                 'created_at',
                 'dok_final_konsep_pp'
             )
@@ -52,6 +54,9 @@ class PenyediaPpController extends Controller
                         : '-';
                 })
                 ->addColumn('status_admin', function ($data) {
+                    if ($data->revisiPerusahaanKedaluwarsa()) {
+                        return '<span class="badge bg-danger">Berhenti/Kedaluwarsa</span>';
+                    }
                     return $this->labelVerifikasi($data->verifikasi_admin);
                 })
                 ->addColumn('status_kasi', function ($data) {
@@ -443,16 +448,15 @@ class PenyediaPpController extends Controller
                 return response()->json(['status' => false, 'message' => 'Pengajuan belum dikembalikan oleh Admin kepada perusahaan.'], 409);
             }
 
-            // Pada alur baru batas Kasi bersifat internal, bukan batas untuk perusahaan.
-            if ($ajuan->verifikasi_kabid === null && $ajuan->batas_revisi && \Carbon\Carbon::today()->gt($ajuan->batas_revisi->startOfDay())) {
+            if ($ajuan->revisiPerusahaanKedaluwarsa()) {
                 DB::rollBack();
                 return response()->json([
                     'status' => false,
-                    'message' => 'Batas waktu revisi telah berakhir pada ' . $ajuan->batas_revisi->format('d-m-Y') . '. Anda tidak dapat mengirim revisi. Silahkan ajukan ulang',
+                    'message' => 'Batas waktu revisi telah berakhir pada ' . $ajuan->batasRevisiPerusahaan()->format('d-m-Y') . '. Anda tidak dapat mengirim revisi. Silakan ajukan ulang.',
                 ]);
             }
 
-            $batasRevisiSebelumnya = $ajuan->batas_revisi?->format('Y-m-d');
+            $batasRevisiSebelumnya = $ajuan->batasRevisiPerusahaan()?->format('Y-m-d');
             $data = [
                 'jenis_ajuan'                     => $request->jenis_ajuan,
                 // 'surat_keputusan_izin_usaha'      => $request->surat_keputusan_izin_usaha,
@@ -470,14 +474,14 @@ class PenyediaPpController extends Controller
                 'sistem_hub_kerja_tidak_tertentu' => $request->sistem_hub_kerja_tidak_tertentu ?? 0,
                 'link_gdrive_dokumen8'            => $request->input('link_gdrive_dokumen8', $ajuan->link_gdrive_dokumen8),
                 'verifikasi_admin'                => 0,
+                'batas_revisi_perusahaan'         => null,
+                'batas_revisi'                    => null,
                 // 'verifikasi_kasi'                => 0,
                 // 'keterangan_revisi_admin'         => null, // reset keterangan lama (opsional)
-                // 'batas_revisi'                    => null, // reset batas revisi (opsional)
             ];
             if ($ajuan->verifikasi_kabid !== null) {
                 $data['verifikasi_kasi'] = 0;
                 $data['verifikasi_kabid'] = 0;
-                $data['batas_revisi'] = null;
             }
             $ajuan->update($data);
 

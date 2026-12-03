@@ -46,6 +46,8 @@ class AdmBidangPpController extends Controller
                     'verifikasi_admin',
                     'verifikasi_kasi',
                     'verifikasi_kabid',
+                    'batas_revisi',
+                    'batas_revisi_perusahaan',
                     'created_at'
                 )
                 ->with(['jenisAjuan:id,nama'])
@@ -62,6 +64,9 @@ class AdmBidangPpController extends Controller
                         : '-';
                 })
                 ->addColumn('status_admin', function ($data) {
+                    if ($data->revisiPerusahaanKedaluwarsa()) {
+                        return '<span class="badge bg-danger">Berhenti/Kedaluwarsa</span>';
+                    }
                     return $this->labelVerifikasi($data->verifikasi_admin);
                 })
                 ->addColumn('status_kasi', function ($data) {
@@ -348,6 +353,7 @@ class AdmBidangPpController extends Controller
                 // Kalau ACC, kosongkan keterangan & batas revisi
                 $data['keterangan_revisi_admin'] = null;
                 $data['batas_revisi'] = null;
+                $data['batas_revisi_perusahaan'] = null;
                 $data['dok_revisi_admin'] = null;
                 if ($ajuan->verifikasi_kabid !== null && (int) $ajuan->verifikasi_kasi === 2) {
                     $data['verifikasi_kasi'] = 0;

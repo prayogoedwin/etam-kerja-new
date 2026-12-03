@@ -318,6 +318,98 @@ class HiPpApprovalIntegrationTest extends TestCase
         $this->assertState($id, 1, 1, null);
     }
 
+    public function test_company_deadline_is_required_visible_and_blocks_submission_after_the_date(): void
+    {
+        $this->travelTo(now()->startOfDay());
+        $id = $this->submitApplication();
+        $this->verifyAdmin($id, 'acc');
+
+        $this->actingAs($this->kasi)->postJson(route('hi.pp.kasibidang.verifikasi.submit', $id), [
+            'type' => 'revisi', 'keterangan' => 'Perbaiki',
+        ])->assertUnprocessable()->assertJsonValidationErrors('batas_revisi');
+        $this->actingAs($this->kasi)->postJson(route('hi.pp.kasibidang.verifikasi.submit', $id), [
+            'type' => 'revisi', 'keterangan' => 'Perbaiki', 'batas_revisi' => now()->subDay()->toDateString(),
+        ])->assertUnprocessable()->assertJsonValidationErrors('batas_revisi');
+
+        $deadline = now()->addDay()->toDateString();
+        $this->actingAs($this->kasi)->postJson(route('hi.pp.kasibidang.verifikasi.submit', $id), [
+            'type' => 'revisi', 'keterangan' => 'Perbaiki', 'batas_revisi' => $deadline,
+        ])->assertOk()->assertJsonPath('status', true);
+        self::assertSame($deadline, EtamHiPpAjuan::findOrFail($id)->batas_revisi_perusahaan->toDateString());
+        $this->verifyAdmin($id, 'revisi', 'Mohon diperbaiki');
+
+        $this->actingAs($this->company)->get(route('hi.pp.penyedia.revisi', $id))
+            ->assertOk()->assertSee('Batas Revisi:')->assertSee(now()->addDay()->format('d-m-Y'));
+        $this->travel(2)->days();
+        foreach ([[$this->company, 'hi.pp.penyedia.index'], [$this->admin, 'hi.pp.admbidang.index']] as [$user, $route]) {
+            $this->app->forgetInstance('datatables.request');
+            $response = $this->actingAs($user)->getJson(route($route, ['draw' => 1, 'start' => 0, 'length' => 10]), [
+                'X-Requested-With' => 'XMLHttpRequest',
+            ])->assertOk();
+            self::assertStringContainsString('Berhenti/Kedaluwarsa', $response->json('data.0.status_admin'));
+        }
+        $this->actingAs($this->company)->get(route('hi.pp.penyedia.revisi', $id))
+            ->assertOk()->assertSee('Berhenti/Kedaluwarsa')->assertSee('disabled');
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), ['jenis_ajuan' => 1])
+            ->assertOk()->assertJsonPath('status', false)->assertJsonFragment(['message' => 'Batas waktu revisi telah berakhir pada '.\Carbon\Carbon::parse($deadline)->format('d-m-Y').'. Anda tidak dapat mengirim revisi. Silakan ajukan ulang.']);
+        $this->assertState($id, 2, 2, 0);
+        self::assertNotSame($id, $this->submitApplication());
+    }
+
+    public function test_company_can_submit_on_deadline_and_deadline_is_cleared(): void
+    {
+        $id = $this->submitApplication();
+        $this->verifyAdmin($id, 'acc');
+        $this->actingAs($this->kasi)->postJson(route('hi.pp.kasibidang.verifikasi.submit', $id), [
+            'type' => 'revisi', 'keterangan' => 'Perbaiki', 'batas_revisi' => today()->toDateString(),
+        ])->assertOk()->assertJsonPath('status', true);
+        $this->verifyAdmin($id, 'revisi', 'Mohon diperbaiki');
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), ['jenis_ajuan' => 1])
+            ->assertOk()->assertJsonPath('status', true);
+        $this->assertState($id, 0, 0, 0);
+        self::assertNull(DB::table('etam_hi_pp_ajuan')->where('id', $id)->value('batas_revisi_perusahaan'));
+    }
+
+    public function test_deadline_can_expire_before_admin_returns_revision_to_company(): void
+    {
+        $this->travelTo(now()->startOfDay());
+        $id = $this->submitApplication();
+        $this->verifyAdmin($id, 'acc');
+        $this->actingAs($this->kasi)->postJson(route('hi.pp.kasibidang.verifikasi.submit', $id), [
+            'type' => 'revisi', 'keterangan' => 'Perbaiki', 'batas_revisi' => today()->toDateString(),
+        ])->assertOk()->assertJsonPath('status', true);
+        $this->travel(1)->days();
+        self::assertTrue(EtamHiPpAjuan::findOrFail($id)->revisiPerusahaanKedaluwarsa());
+        $this->verifyAdmin($id, 'revisi', 'Mohon diperbaiki');
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), ['jenis_ajuan' => 1])
+            ->assertOk()->assertJsonPath('status', false);
+    }
+
+    public function test_existing_new_flow_internal_date_does_not_block_company(): void
+    {
+        $id = $this->submitApplication();
+        DB::table('etam_hi_pp_ajuan')->where('id', $id)->update([
+            'verifikasi_admin' => 2, 'verifikasi_kasi' => 2,
+            'batas_revisi' => now()->subDay()->toDateString(),
+        ]);
+        $this->actingAs($this->company)->get(route('hi.pp.penyedia.revisi', $id))
+            ->assertOk()->assertDontSee('Berhenti/Kedaluwarsa');
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), ['jenis_ajuan' => 1])
+            ->assertOk()->assertJsonPath('status', true);
+    }
+
+    public function test_existing_legacy_deadline_still_blocks_late_revision(): void
+    {
+        $id = $this->submitApplication();
+        DB::table('etam_hi_pp_ajuan')->where('id', $id)->update([
+            'verifikasi_admin' => 2, 'verifikasi_kasi' => 2, 'verifikasi_kabid' => null,
+            'batas_revisi' => now()->subDay()->toDateString(),
+        ]);
+        $this->actingAs($this->company)->postJson(route('hi.pp.penyedia.updaterevisi', $id), ['jenis_ajuan' => 1])
+            ->assertOk()->assertJsonPath('status', false);
+        $this->assertState($id, 2, 2, null);
+    }
+
     public function test_submit_rolls_back_if_log_creation_fails(): void
     {
         Schema::drop('etam_hi_pp_logs');
@@ -447,7 +539,10 @@ class HiPpApprovalIntegrationTest extends TestCase
 
     private function verifyKasi(int $id, string $type, ?string $note = null): void
     {
-        $this->actingAs($this->kasi)->postJson(route('hi.pp.kasibidang.verifikasi.submit', $id), ['type' => $type, 'keterangan' => $note])
+        $this->actingAs($this->kasi)->postJson(route('hi.pp.kasibidang.verifikasi.submit', $id), [
+            'type' => $type, 'keterangan' => $note,
+            'batas_revisi' => $type === 'revisi' ? now()->addDay()->toDateString() : null,
+        ])
             ->assertOk()->assertJsonPath('status', true);
     }
 
@@ -542,7 +637,7 @@ class HiPpApprovalIntegrationTest extends TestCase
             foreach (['jenis_ajuan', 'perusahaan_id', 'created_by', 'verifikasi_admin', 'verifikasi_kasi', 'verifikasi_kabid', 'verifikasi_admin_by', 'verifikasi_kasi_by', 'verifikasi_kabid_by', 'jumlah_pekerja_pusat', 'jumlah_pekerja_cabang', 'sistem_hub_kerja_tertentu', 'sistem_hub_kerja_tidak_tertentu'] as $column) {
                 $table->integer($column)->nullable();
             }
-            foreach (['nomor', 'tanggal', 'nama_serikat_pekerja', 'nomor_peserta_bpjs', 'upah_pekerja_bulanan_min', 'upah_pekerja_bulanan_max', 'upah_pekerja_harian_min', 'upah_pekerja_harian_max', 'link_gdrive_dokumen8', 'verifikasi_admin_at', 'verifikasi_kasi_at', 'verifikasi_kabid_at', 'keterangan_revisi_admin', 'keterangan_revisi_kasi', 'keterangan_revisi_kabid', 'batas_revisi', 'dok_revisi_admin', 'dok_revisi_kasi', 'dok_final_konsep_pp', 'nomor_sk', 'tanggal_berlaku_pp_baru'] as $column) {
+            foreach (['nomor', 'tanggal', 'nama_serikat_pekerja', 'nomor_peserta_bpjs', 'upah_pekerja_bulanan_min', 'upah_pekerja_bulanan_max', 'upah_pekerja_harian_min', 'upah_pekerja_harian_max', 'link_gdrive_dokumen8', 'verifikasi_admin_at', 'verifikasi_kasi_at', 'verifikasi_kabid_at', 'keterangan_revisi_admin', 'keterangan_revisi_kasi', 'keterangan_revisi_kabid', 'batas_revisi', 'batas_revisi_perusahaan', 'dok_revisi_admin', 'dok_revisi_kasi', 'dok_final_konsep_pp', 'nomor_sk', 'tanggal_berlaku_pp_baru'] as $column) {
                 $table->text($column)->nullable();
             }
             $table->timestamps();

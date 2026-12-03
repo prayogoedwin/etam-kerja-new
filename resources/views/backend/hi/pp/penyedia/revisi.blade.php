@@ -38,6 +38,13 @@
                             <div class="card-body">
                                 <div class="col-12">
                                     <h5 class="mb-3 mt-4">Revisi Pengajuan Peraturan Perusahaan</h5>
+                                    @if ($ajuan->revisiPerusahaanKedaluwarsa())
+                                        <div class="alert alert-danger">
+                                            <strong>Berhenti/Kedaluwarsa.</strong> Batas revisi telah berakhir pada
+                                            {{ $ajuan->batasRevisiPerusahaan()->format('d-m-Y') }}.
+                                            Revisi tidak dapat dikirim; silakan buat pengajuan baru.
+                                        </div>
+                                    @endif
                                     @if ((int) $ajuan->verifikasi_admin === 2)
                                         <div class="alert alert-warning">
                                             <strong>Catatan Revisi Admin Verifikasi Berkas:</strong><br>
@@ -65,9 +72,9 @@
                                             <strong>Catatan Revisi Admin Konsep PP :</strong><br>
                                             {{ $ajuan->keterangan_revisi_kasi }}
                                             <hr class="my-2">
-                                            @if($ajuan->verifikasi_kabid === null && $ajuan->batas_revisi)
+                                            @if($ajuan->batasRevisiPerusahaan())
                                                 <strong class="badge badge-light-danger">Batas Revisi:</strong>
-                                                {{ \Carbon\Carbon::parse($ajuan->batas_revisi)->format('d-m-Y') }}
+                                                {{ $ajuan->batasRevisiPerusahaan()->format('d-m-Y') }}
                                             @endif
                                         </div>
                                     @endif
@@ -329,7 +336,7 @@
                                                                     <a href="{{ route('hi.pp.penyedia.index') }}" class="btn btn-light">
                                                                         Batal
                                                                     </a>
-                                                                    <button type="submit" class="btn btn-success btn-submit">
+                                                                    <button type="submit" class="btn btn-success btn-submit" {{ $ajuan->revisiPerusahaanKedaluwarsa() ? 'disabled' : '' }}>
                                                                         <i class="feather icon-save"></i> Simpan Perubahan
                                                                     </button>
                                                                 </div>

@@ -24,6 +24,7 @@ class EtamHiPpAjuan extends Model
         'status_ttd' => 'integer',
         'nomor_sk' => 'string',
         'batas_revisi' => 'date',
+        'batas_revisi_perusahaan' => 'date',
         'verifikasi_admin_at' => 'datetime',
         'verifikasi_kasi_at' => 'datetime',
         'verifikasi_kabid_at' => 'datetime',
@@ -47,6 +48,22 @@ class EtamHiPpAjuan extends Model
         $labels = self::statusAdminFilterLabels();
 
         return $labels[(int) $value] ?? (string) ($value ?? '-');
+    }
+
+    public function batasRevisiPerusahaan(): ?\Carbon\Carbon
+    {
+        // Pada alur lama batas_revisi memang merupakan tenggat perusahaan.
+        return $this->batas_revisi_perusahaan
+            ?? ($this->verifikasi_kabid === null ? $this->batas_revisi : null);
+    }
+
+    public function revisiPerusahaanKedaluwarsa(): bool
+    {
+        $menungguRevisi = (int) $this->verifikasi_admin === 2
+            || ((int) $this->verifikasi_admin === 1 && (int) $this->verifikasi_kasi === 2);
+        $batas = $this->batasRevisiPerusahaan();
+
+        return $menungguRevisi && $batas !== null && today()->gt($batas->copy()->startOfDay());
     }
 
     // ================= Relasi =================

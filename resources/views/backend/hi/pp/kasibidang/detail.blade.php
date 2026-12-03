@@ -46,6 +46,9 @@
                                 {{-- ========== STATUS ========== --}}
                                 <div class="alert alert-info d-flex justify-content-between align-items-center">
                                     <div>
+                                        @if ($ajuan->revisiPerusahaanKedaluwarsa())
+                                            <strong>Status Pengajuan:</strong> <span class="badge bg-danger">Berhenti/Kedaluwarsa</span> &nbsp;|&nbsp;
+                                        @endif
                                         <strong>Status Admin:</strong>
                                         @if ((int) $ajuan->verifikasi_admin === 1)
                                             <span class="badge bg-success">ACC</span>
@@ -105,10 +108,14 @@
                                             </a>
                                         @endif
 
-                                        @if ($ajuan->batas_revisi)
+                                        @if ($ajuan->batasRevisiPerusahaan())
                                             <hr class="my-2">
-                                            <strong>Batas Revisi:</strong>
-                                            {{ \Carbon\Carbon::parse($ajuan->batas_revisi)->format('d-m-Y') }}
+                                            <strong>Batas Revisi Perusahaan:</strong>
+                                            {{ $ajuan->batasRevisiPerusahaan()->format('d-m-Y') }}
+                                        @elseif ($ajuan->batas_revisi && $ajuan->verifikasi_kabid !== null)
+                                            <hr class="my-2">
+                                            <strong>Batas Tindak Lanjut Internal:</strong>
+                                            {{ $ajuan->batas_revisi->format('d-m-Y') }}
                                         @endif
                                     </div>
                                 @endif

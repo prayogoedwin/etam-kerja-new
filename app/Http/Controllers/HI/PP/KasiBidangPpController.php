@@ -30,6 +30,8 @@ class KasiBidangPpController extends Controller
                     'verifikasi_admin',
                     'verifikasi_kasi',
                     'verifikasi_kabid',
+                    'batas_revisi',
+                    'batas_revisi_perusahaan',
                     'created_at'
                 )
                 ->with(['jenisAjuan:id,nama'])
@@ -50,6 +52,9 @@ class KasiBidangPpController extends Controller
                     return $this->labelVerifikasi($data->verifikasi_admin);
                 })
                 ->addColumn('status_kasi', function ($data) {
+                    if ($data->revisiPerusahaanKedaluwarsa()) {
+                        return '<span class="badge bg-danger">Berhenti/Kedaluwarsa</span>';
+                    }
                     return $this->labelVerifikasi($data->verifikasi_kasi);
                 })
                 ->addColumn('status_kabid', function ($data) {
@@ -152,12 +157,12 @@ class KasiBidangPpController extends Controller
             $request->merge(['keterangan' => trim($request->input('keterangan'))]);
         }
 
-        $existing = EtamHiPpAjuan::where('verifikasi_admin', 1)->findOrFail($id);
+        EtamHiPpAjuan::where('verifikasi_admin', 1)->findOrFail($id);
         $request->validate([
             'type'         => 'required|in:acc,revisi',
             // 'keterangan'   => 'required_if:type,revisi|nullable|string|max:255',
             'keterangan'   => 'required_if:type,revisi|nullable|string',
-            'batas_revisi' => 'exclude_unless:type,revisi|' . ($existing->verifikasi_kabid === null ? 'required|' : '') . 'nullable|date|after_or_equal:today',
+            'batas_revisi' => 'exclude_unless:type,revisi|required|date|after_or_equal:today',
             'dok_revisi_kasi'       => 'nullable|file|mimes:pdf|max:1024',
         ], [
             'type.required'              => 'Pilih jenis verifikasi.',
@@ -187,7 +192,7 @@ class KasiBidangPpController extends Controller
 
             if ($request->type === 'revisi') {
                 $data['keterangan_revisi_kasi'] = $request->keterangan;
-                $data['batas_revisi']           = $request->batas_revisi;
+                $data['batas_revisi_perusahaan'] = $request->batas_revisi;
 
                 if ($request->hasFile('dok_revisi_kasi')) {
                     if ($ajuan->dok_revisi_kasi && Storage::disk('public')->exists($ajuan->dok_revisi_kasi)) {
@@ -205,12 +210,14 @@ class KasiBidangPpController extends Controller
                     'Kepala Seksi mengembalikan pengajuan untuk revisi',
                     [
                         'keterangan' => $request->keterangan,
+                        'batas_revisi_perusahaan' => $request->batas_revisi,
                         'dok_revisi' => $data['dok_revisi_kasi'] ?? null,
                     ]
                 );
             } else {
                 $data['keterangan_revisi_kasi'] = null;
                 $data['batas_revisi']           = null;
+                $data['batas_revisi_perusahaan'] = null;
                 $data['dok_revisi_kasi']        = null;
 
                 if ($ajuan->verifikasi_kabid !== null) {
