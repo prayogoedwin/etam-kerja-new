@@ -276,18 +276,24 @@ class UserPenyediaController extends Controller
                 ->when(in_array(Auth::user()->roles[0]['name'], ['admin-kabkota', 'admin-kabkota-officer']), function ($query) use ($userAdmin) {
                     $query->where('id_kota', $userAdmin->kabkota_id);
                 })
+                ->when($request->filled('id_integration'), function ($query) use ($request) {
+                    if ($request->id_integration === 'none') {
+                        $query->whereNull('id_integration');
+                    } else {
+                        $query->where('id_integration', $request->id_integration);
+                    }
+                })
                 ->get();
 
             // Prepare data to export
             $csvData = [];
             foreach ($penyedias as $penyedia) {
                 $csvData[] = [
-                    $penyedia->user->name ?? '',
+                    $penyedia->name ?? '',
                     $penyedia->user->email ?? '',
-                    '"'.($penyedia->user->whatsapp ?? '').'"',  // Add quotes around the whatsapp
-                    '"'.($penyedia->nib ?? '').'"',  // Add quotes around the ktp
+                    $penyedia->user->whatsapp ?? '',
+                    $penyedia->nib ?? '',
                     $penyedia->sektor->name ?? '',
-                    $penyedia->provinsi->name ?? '',
                     $penyedia->provinsi->name ?? '',
                     $penyedia->kabkota->name ?? '',
                     $penyedia->kecamatan->name ?? '',
@@ -319,12 +325,11 @@ class UserPenyediaController extends Controller
                     'Nama', 'Email', 'Whatsapp', 'NIB', 'Sektor', 'Provinsi', 'Kabkota', 'Kecamatan',
                     'Alamat', 'Kodepos', 'Website', 'Telepon', 'Jenis Perusahaan',
                     'PJ Akun (Jabatan)', 'Tanggal Daftar',
-                ]);
+                ], ';');
 
                 // Add data rows
                 foreach ($csvData as $row) {
-                    fputcsv($handle, $row, ';');  // Set separator to ':'
-                    // fputcsv($handle, $row); // Set separator to ','
+                    fputcsv($handle, $row, ';');
                 }
 
                 fclose($handle);
