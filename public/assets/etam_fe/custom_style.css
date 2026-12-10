@@ -9,7 +9,7 @@
         position: relative;
         overflow: hidden;
     }
-    
+
     .loker-card-modern::before {
         content: '';
         position: absolute;
@@ -19,12 +19,12 @@
         height: 4px;
         background: linear-gradient(90deg, #03A859 0%, #EFC926 100%);
     }
-    
+
     .loker-card-modern:hover {
         transform: translateY(-8px);
         box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
     }
-    
+
     .loker-logo-wrapper {
         width: 80px;
         height: 80px;
@@ -36,13 +36,13 @@
         margin-bottom: 20px;
         overflow: hidden;
     }
-    
+
     .loker-logo-wrapper img {
         max-width: 100%;
         max-height: 100%;
         object-fit: contain;
     }
-    
+
     .loker-title-modern {
         font-size: 18px;
         font-weight: 600;
@@ -54,7 +54,7 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
     }
-    
+
     .loker-company-modern {
         color: #03A859;
         font-size: 14px;
@@ -62,7 +62,7 @@
         margin-bottom: 12px;
         display: block;
     }
-    
+
     .loker-desc-modern {
         color: #718096;
         font-size: 14px;
@@ -72,7 +72,7 @@
         -webkit-box-orient: vertical;
         overflow: hidden;
     }
-    
+
     .loker-badge {
         display: inline-block;
         background: #f0f4ff;
@@ -124,4 +124,60 @@
         max-height: 75vh;
         object-fit: contain;
         margin: 0 auto;
+    }
+
+    /* Tombol aksi detail publik: ukuran ringkas, warna konsisten, dan mudah ditap. */
+    .services-details-area .detail-action-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .services-details-area .detail-action-btn {
+        display: inline-flex;
+        width: fit-content;
+        max-width: 100%;
+        min-height: 46px;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 24px;
+        border: 2px solid #03a859;
+        border-radius: 8px;
+        background-color: #03a859;
+        color: #fff;
+        font-weight: 600;
+        line-height: 1.25;
+        text-align: center;
+        white-space: nowrap;
+    }
+
+    .services-details-area .detail-action-btn:hover,
+    .services-details-area .detail-action-btn:focus-visible {
+        border-color: #028747;
+        background-color: #028747;
+        color: #fff;
+    }
+
+    .services-details-area .detail-action-btn--outline {
+        background-color: #fff;
+        color: #028747;
+    }
+
+    .services-details-area .detail-action-btn--outline:hover,
+    .services-details-area .detail-action-btn--outline:focus-visible {
+        border-color: #028747;
+        background-color: #028747;
+        color: #fff;
+    }
+
+    @media (max-width: 575.98px) {
+        .services-details-area .detail-action-group {
+            gap: 10px;
+        }
+
+        .services-details-area .detail-action-btn {
+            min-height: 44px;
+            padding: 9px 20px;
+        }
     }

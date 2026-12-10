@@ -29,36 +29,38 @@
 
 
 
-                <div class="col-xl-12 col-lg-5 mt-md-120 mt-xs-50 services-sidebar">
+                <div class="col-12 services-sidebar">
                     <!-- Single Widget -->
                     <div class="single-widget services-list-widget">
                         <h4 class="widget-title">Detail Lowongan</h4>
                         <div class="content">
-                            <table class="table">
-                                <tr>
-                                    <th>Perusahaan</th>
-                                    <th>{{ $userPenyedia->name ?? '-' }}</th>
-                                </tr>
-                                <tr>
-                                    <th>Alamat Perusahaan</th>
-                                    <th>{{ $userPenyedia->alamat ?? '-' }}</th>
-                                </tr>
-                                <tr>
-                                    <th>Judul Lowongan</th>
-                                    <th>{{ $lowongan->judul_lowongan }}</th>
-                                </tr>
-                                <tr>
-                                    <th>Deskripsi</th>
-                                    <th>{{ $lowongan->deskripsi }}</th>
-                                </tr>
-                                <tr>
-                                    <th>Kisaran Gaji</th>
-                                    <th>Rp. {{ number_format($lowongan->kisaran_gaji, 0, ',', '.') }}</th>
-                                </tr>
-                            </table>
-                            <div class="mt-4">
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <tr>
+                                        <th>Perusahaan</th>
+                                        <th>{{ $userPenyedia->name ?? '-' }}</th>
+                                    </tr>
+                                    <tr>
+                                        <th>Alamat Perusahaan</th>
+                                        <th>{{ $userPenyedia->alamat ?? '-' }}</th>
+                                    </tr>
+                                    <tr>
+                                        <th>Judul Lowongan</th>
+                                        <th>{{ $lowongan->judul_lowongan }}</th>
+                                    </tr>
+                                    <tr>
+                                        <th>Deskripsi</th>
+                                        <th>{{ $lowongan->deskripsi }}</th>
+                                    </tr>
+                                    <tr>
+                                        <th>Kisaran Gaji</th>
+                                        <th>Rp. {{ number_format($lowongan->kisaran_gaji, 0, ',', '.') }}</th>
+                                    </tr>
+                                </table>
+                            </div>
+                            <div class="detail-action-group mt-4">
                                 <a href="{{ route('depan.lowongan.daftar', ['id' => encode_url($lowongan->id)]) }}"
-                                    class="btn btn-success">Daftar</a>
+                                    class="btn detail-action-btn">Daftar</a>
                             </div>
                         </div>
                     </div>

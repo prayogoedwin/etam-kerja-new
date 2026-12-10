@@ -39,48 +39,50 @@
                                     <img src="{{ $posterUrl }}" alt="Poster {{ $pelatihan->nama_pelatihan }}">
                                 </div>
                             @endif
-                            <table class="table">
-                                <tr>
-                                    <th width="30%">Lembaga BLK</th>
-                                    <td>{{ $pelatihan->blk->nama_lembaga ?? '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Kabupaten / Kota</th>
-                                    <td>{{ $pelatihan->blk->kabkota->name ?? '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Tipe Pelatihan</th>
-                                    <td>{{ $tipe }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Sumber Pembiayaan</th>
-                                    <td>{{ $pembiayaan }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Pendaftaran</th>
-                                    <td>
-                                        {{ optional($pelatihan->tanggal_pendaftaran)->format('d-m-Y') ?? '-' }}
-                                        s/d
-                                        {{ optional($pelatihan->tanggal_pendaftaran_selesai)->format('d-m-Y') ?? '-' }}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Pelaksanaan</th>
-                                    <td>
-                                        {{ optional($pelatihan->tanggal_pelaksanaan)->format('d-m-Y') ?? '-' }}
-                                        s/d
-                                        {{ optional($pelatihan->tanggal_pelaksanaan_selesai)->format('d-m-Y') ?? '-' }}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <th>Lokasi</th>
-                                    <td>{{ $pelatihan->info_lokasi ?: '-' }}</td>
-                                </tr>
-                                <tr>
-                                    <th>Deskripsi</th>
-                                    <td>{{ $pelatihan->deskripsi ?: '-' }}</td>
-                                </tr>
-                            </table>
+                            <div class="table-responsive">
+                                <table class="table">
+                                    <tr>
+                                        <th width="30%">Lembaga BLK</th>
+                                        <td>{{ $pelatihan->blk->nama_lembaga ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Kabupaten / Kota</th>
+                                        <td>{{ $pelatihan->blk->kabkota->name ?? '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Tipe Pelatihan</th>
+                                        <td>{{ $tipe }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Sumber Pembiayaan</th>
+                                        <td>{{ $pembiayaan }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Pendaftaran</th>
+                                        <td>
+                                            {{ optional($pelatihan->tanggal_pendaftaran)->format('d-m-Y') ?? '-' }}
+                                            s/d
+                                            {{ optional($pelatihan->tanggal_pendaftaran_selesai)->format('d-m-Y') ?? '-' }}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th>Pelaksanaan</th>
+                                        <td>
+                                            {{ optional($pelatihan->tanggal_pelaksanaan)->format('d-m-Y') ?? '-' }}
+                                            s/d
+                                            {{ optional($pelatihan->tanggal_pelaksanaan_selesai)->format('d-m-Y') ?? '-' }}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <th>Lokasi</th>
+                                        <td>{{ $pelatihan->info_lokasi ?: '-' }}</td>
+                                    </tr>
+                                    <tr>
+                                        <th>Deskripsi</th>
+                                        <td>{{ $pelatihan->deskripsi ?: '-' }}</td>
+                                    </tr>
+                                </table>
+                            </div>
 
                             @if ($pelatihan->syarat->count())
                                 <h5 class="mt-4">Persyaratan</h5>
@@ -118,11 +120,11 @@
                                 </ul>
                             @endif
 
-                            <div class="mt-4">
-                                <a href="{{ route('depan.pelatihan') }}" class="btn btn-secondary mr-2">Kembali</a>
+                            <div class="detail-action-group mt-4">
+                                <a href="{{ route('depan.pelatihan') }}" class="btn detail-action-btn detail-action-btn--outline">Kembali</a>
                                 @if ($bukaDaftar)
                                     <a href="{{ route('depan.pelatihan.daftar', ['id' => encode_url($pelatihan->id)]) }}"
-                                        class="btn btn-success">Daftar</a>
+                                        class="btn detail-action-btn">Daftar</a>
                                 @else
                                     <button type="button" class="btn btn-secondary" disabled>Pendaftaran Ditutup</button>
                                 @endif
