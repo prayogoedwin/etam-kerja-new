@@ -162,7 +162,15 @@
 
                         <li><a href="{{ url('/depan/bkk') }}">BKK</a></li>
 
-                        <li><a href="{{ route('depan.pelatihan') }}">Pelatihan</a></li>
+                        <li class="dropdown">
+                            <a href="#" class="dropdown-toggle" data-toggle="dropdown">Layanan</a>
+                            <ul class="dropdown-menu">
+                                <li><a href="{{ route('depan.pelatihan') }}">Pelatihan</a></li>
+                                <li><a href="{{ route('depan.pengawasan-pjk3') }}">Pengawasan PJK3</a></li>
+                                <li><a href="{{ route('depan.hi-pengesahan-peraturan') }}">HI Pengesahan Peraturan</a>
+                                </li>
+                            </ul>
+                        </li>
 
                         <li class="dropdown">
                             <a href="#" class="dropdown-toggle" data-toggle="dropdown">Informasi</a>

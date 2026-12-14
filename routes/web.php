@@ -41,6 +41,7 @@ use App\Http\Controllers\LowonganAdminController;
 use App\Http\Controllers\LowonganController;
 use App\Http\Controllers\LowonganPencariController;
 use App\Http\Controllers\MagangDnController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PenempatanController;
 use App\Http\Controllers\Pengawasan\K3\AdminBidangK3Controller;
 use App\Http\Controllers\Pengawasan\K3\KabidK3Controller;
@@ -721,3 +722,7 @@ Route::prefix('docs')->group(function () {
     Route::get('/api/dokumentasi', [IntegrasiDokumentasiController::class, 'index'])->name('docs.api.index');
     Route::get('/api/openapi.json', [IntegrasiDokumentasiController::class, 'openapi'])->name('docs.api.openapi');
 });
+
+// Route publik untuk Pengawasan PJK3 dan HI Pengesahan Peraturan
+Route::get('/depan/pengawasan-pjk3', [DepanController::class, 'pengawasanPjk3'])->name('depan.pengawasan-pjk3');
+Route::get('/depan/hi-pengesahan-peraturan', [DepanController::class, 'hiPengesahanPeraturan'])->name('depan.hi-pengesahan-peraturan');

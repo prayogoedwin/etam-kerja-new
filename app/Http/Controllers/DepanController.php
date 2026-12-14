@@ -14,6 +14,8 @@ use App\Models\User;
 use App\Models\UserBkk;
 use App\Models\UserPencari;
 use App\Models\UserPenyedia;
+use App\Models\HI\PP\EtamHiPpAjuan;
+use App\Models\Pengawasan\K3\EtamPengawasanK3Ajuan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -235,7 +237,7 @@ class DepanController extends Controller
         $berita = EtamJobFair::findOrFail($id);
 
         // Query pencarian berdasarkan parameter
-        $lowongan = Lowongan::where('jobfair_id', $id) // Lowongan yang disetuju
+        $lowongan = Lowongan::where('jobfair_id', $id) // Lowongan yang disetujui
             ->where('status_id', 1)
             ->where('tipe_lowongan', 1)
             ->where('deleted_at', null)
@@ -1003,5 +1005,38 @@ class DepanController extends Controller
         $pendidikan = DB::table('etam_jurusan')->where('id_pendidikans', $pendidikan_id)->get();
 
         return response()->json($pendidikan);
+    }
+
+    public function pengawasanPjk3(Request $request)
+    {
+        $namaAlat = $request->input('nama_alat');
+
+        $pengawasan = EtamPengawasanK3Ajuan::query()
+            ->with(['penyedia.penyedia', 'kategori', 'jenis'])
+            ->whereNull('deleted_at')
+            ->when($namaAlat, fn ($query) => $query->where('nama_alat', 'like', '%' . $namaAlat . '%'))
+            ->orderByDesc('created_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('depan.depan_pengawasan_pjk3', compact('pengawasan'));
+    }
+
+    public function hiPengesahanPeraturan(Request $request)
+    {
+        $nomor = $request->input('nomor');
+
+        $ajuan = EtamHiPpAjuan::query()
+            ->with(['jenisAjuan', 'perusahaan.penyedia'])
+            ->whereNull('deleted_at')
+            ->when($nomor, fn ($query) => $query->where(function ($query) use ($nomor) {
+                $query->where('nomor', 'like', '%' . $nomor . '%')
+                    ->orWhere('nomor_sk', 'like', '%' . $nomor . '%');
+            }))
+            ->orderByDesc('created_at')
+            ->paginate(15)
+            ->withQueryString();
+
+        return view('depan.depan_hi_pengesahan_peraturan', compact('ajuan'));
     }
 }
