@@ -20,7 +20,9 @@
   .app{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;
     padding:clamp(14px,2.4vh,22px) 12px;border-radius:16px;background:#fff;color:var(--text);
     box-shadow:0 10px 30px rgba(0,0,0,.18);transition:transform .18s,box-shadow .18s;position:relative}
-  .app:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.28)}
+  .app{-webkit-tap-highlight-color:transparent}
+  @media (hover:hover){ .app:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(0,0,0,.28)} }
+  .app:active{transform:scale(.97)}
   .app:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
   .app[hidden]{display:none}
   .app span.n{font-weight:700;font-size:14px;line-height:1.25;color:var(--navy);
@@ -32,12 +34,22 @@
     .intro p{display:none}
     .app{gap:8px}
   }
+  /* Mobile: 3 kolom rapi, ikon sejajar di atas, boleh scroll */
   @media (max-width:760px){
-    .grid{grid-template-columns:repeat(3,1fr)}
-    .app{padding:14px 6px;border-radius:14px}
-    .app span.n{font-size:12.5px}
+    main .wrap{padding-top:4px;padding-bottom:20px}
+    .intro{margin-bottom:18px}
+    .intro h1{font-size:clamp(20px,6vw,26px);margin-bottom:8px}
+    .intro p{font-size:13px;line-height:1.5}
+    .search{margin-top:14px}
+    .search input{font-size:16px;padding:11px 14px 11px 42px} /* 16px: cegah auto-zoom iOS */
+    .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+    .app{justify-content:flex-start;gap:8px;padding:14px 6px 12px;border-radius:14px;min-height:122px;
+      box-shadow:0 6px 18px rgba(0,0,0,.18)}
+    .app .ic{width:46px;height:46px;border-radius:13px}
+    .app span.n{font-size:12px;line-height:1.3}
+    .app span.s{font-size:10.5px;margin-top:-4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   }
-  @media (max-width:380px){ .grid{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:340px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
 @endpush
 
@@ -64,9 +76,8 @@
           <span class="ic" style="background:{{ $l->warna }}">{!! $l->iconSvg() !!}</span>
         @endif
         <span class="n">{{ $l->nama }}</span>
-        @if ($l->singkatan && $l->singkatan !== $l->nama)
-          <span class="s">{{ $l->singkatan }}</span>
-        @endif
+        {{-- baris singkatan selalu ada supaya ikon & judul sejajar antar kartu --}}
+        <span class="s" @if (! $l->singkatan || $l->singkatan === $l->nama) aria-hidden="true" @endif>{{ ($l->singkatan && $l->singkatan !== $l->nama) ? $l->singkatan : "\u{00A0}" }}</span>
       </a>
     @endforeach
   </div>

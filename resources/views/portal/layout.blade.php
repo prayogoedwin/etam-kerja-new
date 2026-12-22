@@ -2,7 +2,8 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
 <title>@yield('title', 'Portal Layanan') — Disnakertrans Provinsi Kalimantan Timur</title>
 <meta name="description" content="@yield('meta_description', 'Portal aplikasi layanan Dinas Tenaga Kerja dan Transmigrasi Provinsi Kalimantan Timur')">
 <link rel="icon" href="{{ asset('favicon.ico') }}">
@@ -15,6 +16,7 @@
   }
   *{box-sizing:border-box}
   html,body{height:100%}
+  html{background:#0b2a4a;-webkit-text-size-adjust:100%}
   body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;line-height:1.45;
     min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;
     background:
@@ -62,11 +64,20 @@
   footer{flex:none;font-size:12px;color:#a9bdd4}
   footer .wrap{display:flex;justify-content:center;gap:10px 24px;flex-wrap:wrap;padding-top:14px;padding-bottom:16px;border-top:1px solid rgba(255,255,255,.1)}
 
+  /* Area aman notch / home indicator iPhone */
+  header .wrap{padding-top:max(18px, env(safe-area-inset-top))}
+  footer .wrap{padding-bottom:max(16px, env(safe-area-inset-bottom))}
+
   @media (max-width:760px){
     .clock{display:none}
-    .brand strong{font-size:14px}
-    .wrap{padding:0 16px}
+    .wrap{padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right))}
+    header .wrap{padding-top:max(14px, env(safe-area-inset-top));padding-bottom:10px}
+    .brand{gap:10px}
+    .logo,.logo-fallback{width:40px;height:40px}
+    .brand small{font-size:9.5px;letter-spacing:.06em}
+    .brand strong{font-size:13.5px}
     main{align-items:flex-start}
+    footer{font-size:11px}
   }
 </style>
 @stack('styles')
