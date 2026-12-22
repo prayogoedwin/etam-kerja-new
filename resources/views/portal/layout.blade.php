@@ -16,14 +16,15 @@
   }
   *{box-sizing:border-box}
   html,body{height:100%}
-  html{background:#0b2a4a;-webkit-text-size-adjust:100%}
-  body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;line-height:1.45;
-    min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;
-    background:
+  /* Gradien di <html> (bukan <body>) supaya tetap di BAWAH lapisan video z-index negatif */
+  html{-webkit-text-size-adjust:100%;background-color:#0b2a4a;
+    background-image:
       radial-gradient(900px 500px at 90% -10%, rgba(242,183,5,.20), transparent 60%),
       radial-gradient(800px 500px at -10% 110%, rgba(14,124,134,.55), transparent 60%),
       linear-gradient(135deg,var(--navy) 0%,var(--navy-2) 55%,#0d5266 100%);
     background-attachment:fixed}
+  body{margin:0;font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;line-height:1.45;
+    min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:transparent}
 
   /* ---------- Background (YouTube / video / gambar) ---------- */
   .bg-video{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none;background:var(--navy)}
