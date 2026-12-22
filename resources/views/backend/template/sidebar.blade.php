@@ -66,6 +66,17 @@
                     </ul>
                 </li>
 
+                @if ((Auth::user()->roles[0]['name'] ?? null) === 'super-admin')
+                <li class="nav-item pcoded-hasmenu">
+                    <a href="#" class="nav-link "><span class="pcoded-micon"><i
+                                class="feather icon-grid"></i></span><span class="pcoded-mtext">Portal</span></a>
+                    <ul class="pcoded-submenu">
+                        <li><a href="{{ route('portal.setting') }}">Setting Portal</a></li>
+                        <li><a href="{{ route('portal.layanan.index') }}">Layanan Portal</a></li>
+                    </ul>
+                </li>
+                @endif
+
                 <li class="nav-item pcoded-hasmenu">
                     <a href="#" class="nav-link">
                         <span class="pcoded-micon"><i class="feather icon-bar-chart-2"></i></span>

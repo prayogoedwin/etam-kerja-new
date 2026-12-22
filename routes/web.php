@@ -54,6 +54,8 @@ use App\Http\Controllers\Pengawasan\Pjk3\AdminSuketController;
 use App\Http\Controllers\Pengawasan\Pjk3\PenyediaPjk3Controller;
 use App\Http\Controllers\Pengawasan\Pjk3\PenyediaSuketController;
 use App\Http\Controllers\PerusahaanController;
+use App\Http\Controllers\PortalAdminController;
+use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ProfilBkkController;
 use App\Http\Controllers\ProfilPencariController;
 use App\Http\Controllers\ProfilPenyediaController;
@@ -75,6 +77,10 @@ use Illuminate\Support\Facades\Route;
 // });
 
 Route::get('/', [DepanController::class, 'index'])->middleware(TrackVisitors::class);
+
+// Portal layanan (publik)
+Route::get('/portal', [PortalController::class, 'index'])->name('portal.index');
+Route::get('/portal/{slug}', [PortalController::class, 'layanan'])->name('portal.layanan');
 
 Route::get('/test-mail', [TestMailController::class, 'send']);
 
@@ -252,6 +258,17 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
         Route::get('/berita/{id}/edit', [EtamBeritaController::class, 'edit'])->name('berita.edit');
         Route::put('/berita/{id}', [EtamBeritaController::class, 'update'])->name('berita.update');
         Route::delete('/berita/delete/{id}', [EtamBeritaController::class, 'destroy'])->name('berita.destroy');
+    });
+
+    // Setting portal & layanan portal: khusus super-admin
+    Route::prefix('setting/portal')->middleware(CheckUserRole::class.':super-admin')->group(function () {
+        Route::get('/', [PortalAdminController::class, 'setting'])->name('portal.setting');
+        Route::put('/', [PortalAdminController::class, 'updateSetting'])->name('portal.setting.update');
+        Route::get('/layanan', [PortalAdminController::class, 'index'])->name('portal.layanan.index');
+        Route::post('/layanan', [PortalAdminController::class, 'store'])->name('portal.layanan.store');
+        Route::get('/layanan/{id}', [PortalAdminController::class, 'show'])->name('portal.layanan.show');
+        Route::put('/layanan/{id}', [PortalAdminController::class, 'update'])->name('portal.layanan.update');
+        Route::delete('/layanan/{id}', [PortalAdminController::class, 'destroy'])->name('portal.layanan.destroy');
     });
 
     // Route::prefix('users')->group(function () {
