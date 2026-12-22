@@ -66,7 +66,7 @@
                     </ul>
                 </li>
 
-                @if ((Auth::user()->roles[0]['name'] ?? null) === 'super-admin')
+                @if (in_array(Auth::user()->roles[0]['name'] ?? null, ['super-admin', 'admin-provinsi'], true))
                 <li class="nav-item pcoded-hasmenu">
                     <a href="#" class="nav-link "><span class="pcoded-micon"><i
                                 class="feather icon-grid"></i></span><span class="pcoded-mtext">Portal</span></a>

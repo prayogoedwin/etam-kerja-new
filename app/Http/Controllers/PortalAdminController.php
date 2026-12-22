@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Yajra\DataTables\Facades\DataTables;
 
-/** Pengaturan portal & CRUD layanan portal (khusus super-admin). */
+/** Pengaturan portal & CRUD layanan portal (super-admin & admin-provinsi). */
 class PortalAdminController extends Controller
 {
     /* =========================================================

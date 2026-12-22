@@ -260,8 +260,8 @@ Route::prefix('dapur')->middleware('auth')->group(function () {
         Route::delete('/berita/delete/{id}', [EtamBeritaController::class, 'destroy'])->name('berita.destroy');
     });
 
-    // Setting portal & layanan portal: khusus super-admin
-    Route::prefix('setting/portal')->middleware(CheckUserRole::class.':super-admin')->group(function () {
+    // Setting portal & layanan portal: super-admin & admin-provinsi
+    Route::prefix('setting/portal')->middleware(CheckUserRole::class.':super-admin,admin-provinsi')->group(function () {
         Route::get('/', [PortalAdminController::class, 'setting'])->name('portal.setting');
         Route::put('/', [PortalAdminController::class, 'updateSetting'])->name('portal.setting.update');
         Route::get('/layanan', [PortalAdminController::class, 'index'])->name('portal.layanan.index');
