@@ -6,7 +6,8 @@
 <meta name="theme-color" content="#0b2a4a">
 <title>@yield('title', 'Portal Layanan') — Disnakertrans Provinsi Kalimantan Timur</title>
 <meta name="description" content="@yield('meta_description', 'Portal aplikasi layanan Dinas Tenaga Kerja dan Transmigrasi Provinsi Kalimantan Timur')">
-<link rel="icon" href="{{ asset('favicon.ico') }}">
+<link rel="icon" type="image/png" href="{{ asset('assets/etam_fe/images/logo/icon_etam.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('assets/etam_fe/images/logo/icon_etam.png') }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
