@@ -28,6 +28,7 @@
   .app span.n{font-weight:700;font-size:14px;line-height:1.25;color:var(--navy);
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .app span.s{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:-6px}
+  .app span.short{display:none}
   .empty{display:none;text-align:center;color:#c9d6e6;padding:20px 0}
 
   @media (max-height:720px) and (min-width:761px){
@@ -43,11 +44,13 @@
     .search{margin-top:14px}
     .search input{font-size:16px;padding:11px 14px 11px 42px} /* 16px: cegah auto-zoom iOS */
     .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-    .app{justify-content:flex-start;gap:8px;padding:14px 6px 12px;border-radius:14px;min-height:122px;
+    .app{justify-content:center;gap:10px;padding:16px 6px;border-radius:14px;min-height:112px;
       box-shadow:0 6px 18px rgba(0,0,0,.18)}
     .app .ic{width:46px;height:46px;border-radius:13px}
-    .app span.n{font-size:12px;line-height:1.3}
-    .app span.s{font-size:10.5px;margin-top:-4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    /* Mobile: tampilkan singkatan saja (fallback nama) */
+    .app span.n,.app span.s{display:none}
+    .app span.short{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+      font-weight:700;font-size:12.5px;line-height:1.3;color:var(--navy);word-break:break-word}
   }
   @media (max-width:340px){ .grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
 </style>
@@ -76,6 +79,7 @@
           <span class="ic" style="background:{{ $l->warna }}">{!! $l->iconSvg() !!}</span>
         @endif
         <span class="n">{{ $l->nama }}</span>
+        <span class="short">{{ $l->singkatan ?: $l->nama }}</span>
         {{-- baris singkatan selalu ada supaya ikon & judul sejajar antar kartu --}}
         <span class="s" @if (! $l->singkatan || $l->singkatan === $l->nama) aria-hidden="true" @endif>{{ ($l->singkatan && $l->singkatan !== $l->nama) ? $l->singkatan : "\u{00A0}" }}</span>
       </a>
