@@ -52,6 +52,121 @@
             font-weight: bold;
             color: #555;
         }
+
+        /* ---------- Ajakan daftar ---------- */
+        .ek-reg {
+            margin-top: 28px;
+        }
+
+        .ek-reg__divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: .03em;
+            text-transform: uppercase;
+            color: #3f8f2b;
+        }
+
+        .ek-reg__divider::before,
+        .ek-reg__divider::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: rgba(15, 26, 18, .12);
+        }
+
+        .ek-reg__text {
+            margin: 0 0 16px;
+            font-size: 14px;
+            line-height: 1.6;
+            text-align: center;
+            color: #5b665e;
+        }
+
+        .ek-reg__list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .ek-reg__item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 12px 14px;
+            border: 1px solid rgba(15, 26, 18, .10);
+            border-radius: 12px;
+            background: #fff;
+            color: #0f1a12;
+            text-decoration: none;
+            transition: border-color .2s, box-shadow .2s, transform .2s;
+        }
+
+        .ek-reg__item:hover,
+        .ek-reg__item:focus-visible {
+            border-color: #57B33E;
+            box-shadow: 0 10px 22px -12px rgba(63, 143, 43, .55);
+            transform: translateY(-1px);
+            color: #0f1a12;
+            outline: none;
+        }
+
+        .ek-reg__icon {
+            flex: none;
+            width: 40px;
+            height: 40px;
+            display: grid;
+            place-items: center;
+            border-radius: 10px;
+            color: #3f8f2b;
+            background: rgba(87, 179, 62, .12);
+            transition: background .2s, color .2s;
+        }
+
+        .ek-reg__item:hover .ek-reg__icon,
+        .ek-reg__item:focus-visible .ek-reg__icon {
+            color: #fff;
+            background: linear-gradient(135deg, #57B33E, #3f8f2b);
+        }
+
+        .ek-reg__body {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .ek-reg__name {
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.3;
+        }
+
+        .ek-reg__desc {
+            font-size: 13px;
+            color: #6b756d;
+        }
+
+        .ek-reg__arrow {
+            flex: none;
+            color: #9aa39c;
+            transition: transform .2s, color .2s;
+        }
+
+        .ek-reg__item:hover .ek-reg__arrow,
+        .ek-reg__item:focus-visible .ek-reg__arrow {
+            color: #57B33E;
+            transform: translateX(3px);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ek-reg__item,
+            .ek-reg__arrow {
+                transition: none;
+            }
+        }
     </style>
     @unless (config('services.recaptcha.skip'))
         <script src="{{ rtrim(config('services.recaptcha.js_host'), '/') }}/recaptcha/api.js?render={{ config('services.recaptcha.site_key') }}" async defer></script>
@@ -116,6 +231,47 @@
 
             <button type="submit" class="btn btn-primary w-100">Submit</button>
         </form>
+
+        <div class="ek-reg">
+            <div class="ek-reg__divider"><span>Belum punya akun?</span></div>
+            <p class="ek-reg__text">
+                Daftar gratis di <strong>Etam Kerja</strong> untuk mencari lowongan, merekrut tenaga kerja,
+                dan mengakses layanan ketenagakerjaan Kalimantan Timur. Pilih peran Anda:
+            </p>
+            <div class="ek-reg__list">
+                <a class="ek-reg__item" href="{{ url('depan/daftar?rl=' . encode_url('pencari-kerja')) }}">
+                    <span class="ek-reg__icon">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+                    </span>
+                    <span class="ek-reg__body">
+                        <span class="ek-reg__name">Pencari Kerja</span>
+                        <span class="ek-reg__desc">Temukan lowongan &amp; lamar pekerjaan</span>
+                    </span>
+                    <svg class="ek-reg__arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </a>
+                <a class="ek-reg__item" href="{{ url('depan/daftar?rl=' . encode_url('penyedia-kerja')) }}">
+                    <span class="ek-reg__icon">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>
+                    </span>
+                    <span class="ek-reg__body">
+                        <span class="ek-reg__name">Pemberi Kerja</span>
+                        <span class="ek-reg__desc">Pasang lowongan &amp; rekrut kandidat</span>
+                    </span>
+                    <svg class="ek-reg__arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </a>
+                <a class="ek-reg__item" href="{{ url('depan/daftar?rl=' . encode_url('admin-bkk')) }}">
+                    <span class="ek-reg__icon">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg>
+                    </span>
+                    <span class="ek-reg__body">
+                        <span class="ek-reg__name">BKK</span>
+                        <span class="ek-reg__desc">Bursa Kerja Khusus sekolah / lembaga</span>
+                    </span>
+                    <svg class="ek-reg__arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+                </a>
+            </div>
+        </div>
+
         <div class="text-center mt-4">
             <img src="{{ asset('assets/etam_be/images/logo/logo_bsre.png') }}" alt="Logo BSrE" style="width: 160px; max-width: 100%; height: auto;" decoding="async">
         </div>

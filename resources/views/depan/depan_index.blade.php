@@ -410,4 +410,6 @@
 </div>
 <!-- End Blog  -->
 
+@include('components.portal-fab')
+
 @include('components.footer')
